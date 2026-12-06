@@ -6,6 +6,7 @@ merkt sich seine Bibliothek beim Abgleich (book.library), eine Fassung die Bibli
 Benutzer mit verknüpftem Audiobookshelf-Konto sehen in ABW nur die Bibliotheken, die das Konto dort sieht.
 """
 import json
+import os
 from pathlib import Path
 
 from . import config, db
@@ -33,6 +34,35 @@ def lib_of(book) -> str | None:
 def root(book) -> Path:
     """Ordner der Bibliothek eines Buchs aus Sicht von ABW."""
     return config.lib_root(lib_of(book), book["lang"])
+
+
+def same_fs(src: Path, dst: Path) -> bool:
+    """Liegen beide auf derselben Platte (dann ist Verschieben ein Umbenennen)? Fehlt dst, zählt der nächste Ordner darüber."""
+    probe = dst
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    return os.stat(src).st_dev == os.stat(probe).st_dev
+
+
+def trash(lib_root: Path) -> Path:
+    """Papierkorb für Ordner aus einer Bibliothek: LIBRARY_TRASH, wenn er auf derselben Platte liegt, sonst `.abw-trash` im
+    Ordner der Bibliothek. Über Plattengrenzen hinweg schlüge os.rename fehl."""
+    try:
+        if same_fs(lib_root, config.LIBRARY_TRASH):
+            return config.LIBRARY_TRASH
+    except OSError:  # Bibliothek nicht eingebunden: das Verschieben scheitert dann ohnehin mit klarer Meldung
+        return config.LIBRARY_TRASH
+    return lib_root / ".abw-trash"
+
+
+def trash_roots() -> list[Path]:
+    """Alle Papierkörbe: LIBRARY_TRASH und die eigenen der Bibliotheken auf anderen Platten."""
+    out = [config.LIBRARY_TRASH]
+    for x in config.LIBS.values():
+        t = config.lib_root(x["id"], x["lang"]) / ".abw-trash"
+        if t not in out and t.is_dir():
+            out.append(t)
+    return out
 
 
 def lib_for_path(lang: str, path: Path) -> str | None:

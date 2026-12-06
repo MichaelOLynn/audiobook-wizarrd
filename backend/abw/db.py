@@ -123,6 +123,12 @@ CREATE TABLE IF NOT EXISTS rating (
 );
 -- Buch gelöscht: Bewertung mit, sonst hinge sie an einem neuen Buch, das dieselbe ID bekommt
 CREATE TRIGGER IF NOT EXISTS rating_book_gone AFTER DELETE ON book BEGIN DELETE FROM rating WHERE book_id=OLD.id; END;
+-- Buch gelöscht: offene Downloads dazu scheitern sichtbar, statt später die Ankunftsprüfung aufzuhalten oder an einem
+-- neuen Buch mit derselben ID zu hängen
+CREATE TRIGGER IF NOT EXISTS download_book_gone AFTER DELETE ON book BEGIN
+    UPDATE download SET state='failed', error='Das Buch gibt es im Bestand nicht mehr', updated=strftime('%Y-%m-%dT%H:%M:%f+00:00', 'now')
+    WHERE book_id=OLD.id AND state IN ('queued','downloading','arrived','verified','review');
+END;
 CREATE TABLE IF NOT EXISTS auto_follow (
     user_id INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT NOT NULL, created TEXT NOT NULL, PRIMARY KEY(user_id, kind, key)
 );

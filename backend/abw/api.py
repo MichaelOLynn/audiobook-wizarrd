@@ -477,7 +477,7 @@ async def translated_error(request: Request, exc: StarletteHTTPException):
 # Nicht: Wiedergabe (Audio, Dateien), Feeds und Kennzahlen; dort stehen keine Meldungen oder sie sind maschinenlesbar.
 TRANSLATE = re.compile(r"^/api/(tasks.*|review.*|downloads.*|settings|listening|series|series/\d+.*|singles(/.+)?|books/\d+/.+|cleanup.*|convert.*"
                        r"|libsplit.*|activity|toread.*|pairs.*|listened|manual.*|upgrade.*|automation|admin/overview|config/(test|folders)"
-                       r"|discover/.+|follows/overview|ratings/.+|stats|calendar|wrapped|me/goodreads.*|library/(wished|tags)|authors.*)$")
+                       r"|discover/.+|follows/overview|ratings/.+|stats|calendar|wrapped|me/goodreads.*|library/(wished|tags)|authors.*|folders/check.*)$")
 
 
 # Bücher und Serien aus Bibliotheken, die ein Benutzer in Audiobookshelf nicht sieht, gibt es für ihn auch in ABW nicht.
@@ -1603,6 +1603,11 @@ def folders_check():
     return restructure.overview()
 
 
+@app.get("/api/folders/check/job")
+def folders_job():
+    return restructure.job()
+
+
 class FolderMoves(BaseModel):
     book_ids: list[int]
 
@@ -1610,6 +1615,8 @@ class FolderMoves(BaseModel):
 @app.post("/api/folders/check/move")
 def folders_move(body: FolderMoves):
     try:
+        if restructure.busy():
+            raise ValueError("Ein Sammelumzug läuft schon")
         if len(body.book_ids) == 1:
             return restructure.move(body.book_ids[0])
         return restructure.move_many(body.book_ids)
@@ -1622,6 +1629,8 @@ def folders_move(body: FolderMoves):
 @app.post("/api/folders/check/undo/{move_id}")
 def folders_undo(move_id: int):
     try:
+        if restructure.busy():
+            raise ValueError("Ein Sammelumzug läuft schon")
         return restructure.undo(move_id)
     except LookupError as exc:
         raise HTTPException(404, str(exc))

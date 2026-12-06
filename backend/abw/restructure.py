@@ -6,6 +6,7 @@ am Inode wieder und ändert nur den Pfad: Element-ID, Hörfortschritt, Lesezeich
 Hardlinks bleiben Hardlinks (ein Torrent seedet weiter aus seinem eigenen Ordner). Kopiert oder gelöscht wird nichts;
 jeder Umzug lässt sich zurücknehmen."""
 import os
+import threading
 import time
 import unicodedata
 from datetime import datetime, timezone
@@ -20,6 +21,10 @@ ACTIVE = ("queued", "downloading", "arrived", "verified", "review", "imported")
 PER_BATCH = 25
 WAIT = 20  # Sekunden, die ABW auf die Meldung von Audiobookshelf wartet
 LIST_LIMIT = 300
+
+_job = {"running": False, "done": 0, "total": 0, "current": None, "failed": [], "text": None}
+_lock = threading.Lock()
+_thread: threading.Thread | None = None
 
 
 def _now() -> str:
@@ -53,6 +58,7 @@ def _check(c, books: list[dict]) -> list[dict]:
     by_place: dict[tuple, list[int]] = {}
     for b in _books(c):  # alle Bücher im Bestand, auch wenn nur eines geprüft wird
         by_place.setdefault((*key(b), _norm(b["rel_path"])), []).append(b["id"])
+    holds_books = {(lib, lang, rel.rsplit("/", i)[0]) for lib, lang, rel in by_place for i in range(1, rel.count("/") + 1)}
     busy = {r[0] for r in c.execute(f"SELECT book_id FROM download WHERE state IN ({','.join('?' * len(ACTIVE))})", ACTIVE)}
     out = []
     wanted: dict[tuple, list[dict]] = {}
@@ -69,7 +75,7 @@ def _check(c, books: list[dict]) -> list[dict]:
         lib, lang = key(b)
         if len(by_place.get((lib, lang, cur), [])) > 1:
             problems.append("Mehrere Bücher teilen sich diesen Ordner")
-        if any(p[0] == lib and p[1] == lang and p[2].startswith(cur + "/") for p in by_place):
+        if (lib, lang, cur) in holds_books:
             problems.append("Im Ordner liegen weitere Bücher")
         if want and (want.startswith(cur + "/") or cur.startswith(want + "/")):
             problems.append("Der neue Ordner läge im bisherigen oder umgekehrt")
@@ -109,18 +115,11 @@ def overview(limit: int = LIST_LIMIT) -> dict:
         " LEFT JOIN book b ON b.id=m.book_id WHERE m.undone_at IS NULL ORDER BY m.id DESC LIMIT ?", (limit,))]
     return {"scheme_series": config.FOLDER_SERIES, "scheme_single": config.FOLDER_SINGLE, "total": len(books),
             "fits": len(books) - len(props), "ready_count": len(ready), "kinds": kinds, "blocked_count": len(blocked),
-            "ready": ready[:limit], "blocked": blocked[:limit], "moved": moved}
+            "ready": ready[:limit], "blocked": blocked[:limit], "moved": moved, "job": job()}
 
 
 def _abs_item(http: httpx.Client, item_id: str) -> dict:
     return http.get(f"/api/items/{item_id}").raise_for_status().json()
-
-
-def _same_fs(src: Path, dst: Path) -> bool:
-    probe = dst
-    while not probe.exists() and probe != probe.parent:
-        probe = probe.parent
-    return os.stat(src).st_dev == os.stat(probe).st_dev
 
 
 def _prune(folder: Path, root: Path) -> None:
@@ -153,7 +152,7 @@ def _move(book: dict, old_rel: str, new_rel: str) -> dict:
         raise ValueError("Am Ziel liegt schon ein Ordner; ABW überschreibt nichts")
     if importer.busy(src) or importer.busy(dst):
         raise ValueError("Für dieses Buch läuft gerade eine Ablage")
-    if not _same_fs(src, dst):
+    if not libraries.same_fs(src, dst):
         raise ValueError("Ziel liegt auf einem anderen Laufwerk; ABW verschiebt nur ohne Kopieren")
     with abs_mod._client() as http:
         before = _abs_item(http, book["abs_item_id"])
@@ -212,17 +211,46 @@ def move(book_id: int, plan: dict[int, dict] | None = None) -> dict:
     return {"text": r["text"], "abs_ok": r["abs_ok"]}
 
 
+def job() -> dict:
+    """Stand des laufenden oder letzten Sammelumzugs."""
+    return {**_job, "failed": list(_job["failed"])}
+
+
+def busy() -> bool:
+    return _job["running"]
+
+
 def move_many(book_ids: list[int]) -> dict:
-    done, failed = 0, []
-    plan = _plan_all(db.conn())
-    for bid in book_ids[:PER_BATCH]:
-        try:
-            move(bid, plan)
-            done += 1
-        except (ValueError, LookupError, OSError, httpx.HTTPError) as exc:
-            failed.append({"book_id": bid, "error": str(exc)})
-    text = f"{done} verschoben, {len(failed)} nicht: {failed[0]['error']}" if failed else f"{done} verschoben"
-    return {"text": text, "done": done, "failed": failed}
+    """Startet den Sammelumzug im Hintergrund: Jedes Buch wartet auf Audiobookshelf, 25 Bücher dauern einige Minuten."""
+    global _thread
+    ids = list(dict.fromkeys(book_ids))[:PER_BATCH]
+    with _lock:
+        if _job["running"]:
+            raise ValueError("Ein Sammelumzug läuft schon")
+        _job.update(running=True, done=0, total=len(ids), current=None, failed=[], text=None)
+    _thread = threading.Thread(target=_run_many, args=(ids,), daemon=True, name="abw-umzug")
+    _thread.start()
+    return {"text": f"{len(ids)} Buchordner werden verschoben", "job": job()}
+
+
+def _run_many(ids: list[int]) -> None:
+    try:
+        c = db.conn()
+        plan = _plan_all(c)
+        titles = {r["id"]: r["title"] for r in c.execute(f"SELECT id, title FROM book WHERE id IN ({','.join('?' * len(ids))})", ids)}
+        for bid in ids:
+            _job["current"] = titles.get(bid)
+            try:
+                move(bid, plan)
+                _job["done"] += 1
+            except (ValueError, LookupError, OSError, httpx.HTTPError) as exc:
+                _job["failed"].append({"book_id": bid, "title": titles.get(bid), "error": str(exc)})
+        failed = _job["failed"]
+        _job["text"] = f"{_job['done']} verschoben, {len(failed)} nicht: {failed[0]['error']}" if failed else f"{_job['done']} verschoben"
+    except Exception as exc:  # noqa: BLE001  der Stand soll nie auf «läuft» hängen bleiben
+        _job["text"] = f"Sammelumzug abgebrochen: {exc}"[:300]
+    finally:
+        _job.update(running=False, current=None)
 
 
 def undo(move_id: int) -> dict:

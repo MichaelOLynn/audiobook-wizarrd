@@ -296,3 +296,21 @@ def test_german_small_words_mark_german_edition_of_english_book():
     # steht das Wort im gesuchten Titel, zählt es nicht
     das = dict(title="Das Kapital Explained", author="A", series=None, sequence=None, lang="en", runtime_min=400)
     assert not any("Deutsche Wörter" in x["text"] for x in score(das, {"title": "A - Das Kapital Explained", "size": 400_000_000}, [])["reasons"])
+
+
+def test_cached_helpers_return_fresh_copies():
+    """words(), significant() und title_numbers() sind zwischengespeichert: was ein Aufrufer am Ergebnis ändert, darf beim
+    nächsten Aufruf nicht wieder auftauchen, und dieselbe Bewertung ergibt dasselbe."""
+    from abw.scoring import significant, title_numbers, words
+    words("Dungeon Crawler Carl").append("x")
+    significant("Dungeon Crawler Carl").add("x")
+    title_numbers("Dungeon Diving 101", "Dungeon Diving").add("x")
+    assert words("Dungeon Crawler Carl") == ["dungeon", "crawler", "carl"]
+    assert significant("Dungeon Crawler Carl") == {"dungeon", "crawler", "carl"}
+    assert title_numbers("Dungeon Diving 101", "Dungeon Diving") == {"101"}
+    b = dict(title="Planet of Exile", author="Ursula K. Le Guin", series="Hainish Cycle", sequence="2", lang="en", runtime_min=290,
+             seq_runtimes={"1": 300, "2": 290, "3": 420, "4": 840}, seq_titles=HAINISH)
+    rel = {"title": "Ursula K. Le Guin - Worlds of Exile and Illusion: Rocannon's World; Planet of Exile; City of Illusions [M4B]",
+           "size": 900_000_000}
+    first = score(b, rel, list(HAINISH.values()))
+    assert first["bundle"] == [1, 3] and score(b, rel, list(HAINISH.values())) == first

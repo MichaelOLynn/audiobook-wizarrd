@@ -1,6 +1,7 @@
 """Bewertung eines Suchtreffers gegen ein gesuchtes Buch: Punktzahl 0-100 mit Begründung."""
 import re
 import unicodedata
+from functools import lru_cache
 
 STOP = frozenset("the a an of and in to for at on der die das des dem den ein eine und von zu im am book band volume vol teil "
                  "le la les un une du et au aux tome livre".split())
@@ -36,6 +37,8 @@ MULTI_WORD = re.compile(
     r"coffret|(?:les|tous les) " + COUNT_WORD + r" (?:tomes|livres)|"
     r"\d{1,2}[ -]in[ -]1)\b", re.I)
 MULTI_RANGE = re.compile(r"\b(?:books?|band|bande|vol(?:ume)?s?|folgen?|tomes?|livres?)\s*0*(\d{1,3})\s*(?:-|to|bis|a|&)\s*0*(\d{1,3})\b", re.I)
+# Ende der Kurzform eines Titels: «Star Wars: Convergence» wird «Star Wars»
+HEAD_END = re.compile(r"[:(\[]| - ")
 # «T01» ist in französischen Releases üblich
 NUMBER = re.compile(r"(?:\b(?:book|bk|band|vol(?:ume)?|teil|bd|part|folge|tome|livre|t)\.?\s*|#\s*)0*(\d{1,3}(?:\.\d)?)\b", re.I)
 
@@ -51,20 +54,37 @@ def is_multi(p: str) -> bool:
 
 def title_numbers(title: str, series: str = "") -> set[str]:
     """Nummern, die zum Titel gehören ('Dungeon Diving 101'): ab drei Stellen, keine Jahreszahl, nicht aus dem Seriennamen."""
+    return set(_title_numbers(title, series))
+
+
+@lru_cache(maxsize=1 << 14)
+def _title_numbers(title: str, series: str) -> frozenset[str]:
     own = set(re.findall(r"\d+", plain(series)))
     t = re.sub(r"\b\d+\s*(?:kbps|kbit|k|cd|mb|gb|hrs?|h|min)\b", " ", plain(re.sub(r"\(.*?\)", "", title)))
-    return {n.lstrip("0") or "0" for n in re.findall(r"(?<![\d.])\d{3,4}(?![\d.])", t) if n not in own and not re.fullmatch(r"(?:19|20)\d{2}", n)}
+    return frozenset(n.lstrip("0") or "0" for n in re.findall(r"(?<![\d.])\d{3,4}(?![\d.])", t) if n not in own and not re.fullmatch(r"(?:19|20)\d{2}", n))
 
 
+_DOTS = re.compile(r"(?<!\d)\.|\.(?!\d)|_")
+_NOT_PLAIN = re.compile(r"[^a-z0-9.#&-]+")
+_NOT_WORD = re.compile(r"[^a-z0-9]+")
+
+
+# Zwischenspeicher: score() normalisiert dieselben Titel (Buch, Serie, andere Bände, Treffer) tausendfach
+@lru_cache(maxsize=1 << 14)
 def plain(text: str | None) -> str:
     t = unicodedata.normalize("NFKD", (text or "").lower().replace("ß", "ss"))
     t = "".join(ch for ch in t if not unicodedata.combining(ch))
-    t = re.sub(r"(?<!\d)\.|\.(?!\d)|_", " ", t)  # Punkte trennen Wörter, Dezimalnummern bleiben
-    return re.sub(r"[^a-z0-9.#&-]+", " ", t.replace("’", "").replace("'", "")).strip()
+    t = _DOTS.sub(" ", t)  # Punkte trennen Wörter, Dezimalnummern bleiben
+    return _NOT_PLAIN.sub(" ", t.replace("’", "").replace("'", "")).strip()
+
+
+@lru_cache(maxsize=1 << 14)
+def _words(text: str | None) -> tuple[str, ...]:
+    return tuple(w for w in _NOT_WORD.split(plain(text)) if w)
 
 
 def words(text: str | None) -> list[str]:
-    return [w for w in re.split(r"[^a-z0-9]+", plain(text)) if w]
+    return list(_words(text))
 
 
 def french_marked(name: str, have: set[str]) -> bool:
@@ -73,8 +93,13 @@ def french_marked(name: str, have: set[str]) -> bool:
     return bool(FRENCH & have) or "livre audio" in plain(name) or bool(re.search(r"[-.\[(]FR[-.\])]", name or ""))
 
 
+@lru_cache(maxsize=1 << 14)
+def _significant(text: str | None) -> frozenset[str]:
+    return frozenset(w for w in _words(text) if w not in STOP and not w.isdigit())
+
+
 def significant(text: str | None) -> set[str]:
-    return {w for w in words(text) if w not in STOP and not w.isdigit()}
+    return set(_significant(text))
 
 
 def coverage(wanted: set[str], have: set[str]) -> float:
@@ -135,14 +160,9 @@ def titled_span(release: str, seq_titles: dict[str, str], series: str = "") -> t
     der Bereich. Es zählen nur unverwechselbare Titel: mindestens zwei eigene Wörter (ohne Seriennamen und Zahlen), und
     kein anderer Band der Serie enthält dieselben Wörter («Rift Magus Reborn» steckt in «Rift Magus Reborn 2»,
     «Apocalypse: Quest System» und «Apocalypse: Dungeon System» teilen sich zu viel). Liefert nichts bei Lücken."""
-    have, ser = set(words(release)), significant(series)
-    sigs = {k: significant(t) - ser for k, t in (seq_titles or {}).items() if k.isdigit()}
+    have = set(words(release))
     found = set()
-    for k, sig in sigs.items():
-        if len(sig) < 2 or any(o != k and sig & other and (sig <= other or len(sig & other) * 2 >= len(sig))
-                               for o, other in sigs.items()):
-            continue
-        last = (words(seq_titles[k]) or [""])[-1]
+    for k, sig, last in _distinct_titles(tuple((seq_titles or {}).items()), series):
         if re.search(rf"\b{re.escape(last)}\s+0*\d{{1,3}}\b", plain(release)):
             continue  # «[Pillars of the Earth 02]», «Weirdest Noob 02»: der Titel von Band 1 steht hier als Serienname
         if sig <= have:
@@ -150,6 +170,18 @@ def titled_span(release: str, seq_titles: dict[str, str], series: str = "") -> t
     if len(found) < 2 or max(found) - min(found) + 1 != len(found):
         return None
     return min(found), max(found)
+
+
+@lru_cache(maxsize=1024)
+def _distinct_titles(seq_titles: tuple[tuple[str, str], ...], series: str) -> tuple[tuple[str, frozenset[str], str], ...]:
+    """Die unverwechselbaren Bandtitel für titled_span() mit ihren eigenen Wörtern und dem letzten Wort. Hängt nicht vom
+    Treffer ab: einmal je Serie statt für jeden Treffer neu."""
+    ser = significant(series)
+    sigs = {k: significant(t) - ser for k, t in seq_titles if k.isdigit()}
+    titles = dict(seq_titles)
+    return tuple((k, frozenset(sig), (words(titles[k]) or [""])[-1]) for k, sig in sigs.items()
+                 if not (len(sig) < 2 or any(o != k and sig & other and (sig <= other or len(sig & other) * 2 >= len(sig))
+                                             for o, other in sigs.items())))
 
 
 def bare_numbers(release: str, known: str) -> set[str]:
@@ -175,6 +207,11 @@ def edition_marker(series: str | None) -> str | None:
     return "BBC" if re.search(r"\bBBC\b", series or "") else None
 
 
+@lru_cache(maxsize=1 << 14)
+def _ident(title: str, series: str) -> frozenset[str]:
+    return frozenset(significant(re.sub(r"\(.*?\)", "", title)) | title_numbers(title, series))
+
+
 def score(book: dict, release: dict, siblings: list[str] = ()) -> dict:
     """book: title, author, series, sequence, lang, runtime_min. release: title, size."""
     name = release["title"]
@@ -193,13 +230,13 @@ def score(book: dict, release: dict, siblings: list[str] = ()) -> dict:
     if NOT_AUDIO.search(plain(name)):
         return {"score": 0, "verdict": "verworfen", "reasons": [{"points": -100, "text": "Kein Hörbuch (E-Book oder Comic)"}]}
 
-    full, head = significant(book["title"]), significant(re.split(r"[:(\[]| - ", book["title"])[0])
+    full, head = significant(book["title"]), significant(HEAD_END.split(book["title"])[0])
     series = significant(book.get("series"))
     surnames = {w[-1] for a in (book.get("author") or "").split(",") if (w := words(a))}
     author_ok = bool(surnames & have)
     # Kurzform vor dem Doppelpunkt zählt nur, wenn sie mehr ist als der Serienname ("Star Wars: Convergence"),
     # kein anderer Band genauso beginnt ("Apocalypse: Fairy System") und sie nicht nur ein einzelnes Wort ohne Autor ist
-    sib_heads = {frozenset(significant(re.split(r"[:(\[]| - ", s)[0])) for s in siblings if s != book["title"]}
+    sib_heads = {frozenset(significant(HEAD_END.split(s)[0])) for s in siblings if s != book["title"]}
     head_ok = bool(head - series) and frozenset(head) not in sib_heads and (len(head) >= 2 or author_ok)
     cov = max(coverage(full, have), coverage(head, have) if head_ok else 0)
     title_is_series = bool(full) and full <= series
@@ -237,8 +274,9 @@ def score(book: dict, release: dict, siblings: list[str] = ()) -> dict:
         # Keine ausdrückliche Angabe wie "Book 2": dann zählen allein stehende Zahlen
         nums = bare_numbers(name, f"{book['title'].replace('(Book ' + want + ')', '')} {book.get('series') or ''}")
     # Gleich heissen Bände auch mit verschiedener kleiner Zahl («Narr 3», «Narr 4»), nicht mit eigener Titelnummer («Dungeon Diving 101», «102»)
-    ident = lambda t: significant(re.sub(r"\(.*?\)", "", t)) | title_numbers(t, book.get("series") or "")
-    twins = [s for s in siblings if ident(s) == ident(book["title"])]
+    ident = lambda t: _ident(t, book.get("series") or "")
+    own_ident = ident(book["title"])
+    twins = [s for s in siblings if ident(s) == own_ident]
     number_ok = False
     if other_tnum:
         add(-40, f"Titel eines anderen Bandes: {other_tnum[:40]}")
@@ -266,11 +304,11 @@ def score(book: dict, release: dict, siblings: list[str] = ()) -> dict:
     # Nur wenn mehr als der Serienname passt oder die Serie selbst genannt ist: «Legends of Dune, Bk 1» ist nicht «Dune: House Atreides»
     if cov < 0.8 and number_ok and head and coverage(head, have) == 1 \
             and (head - series or not series or coverage(series, have) >= 0.8) \
-            and (author_ok or full <= head or want in words(re.split(r"[:(\[]| - ", book["title"])[0])):
+            and (author_ok or full <= head or want in words(HEAD_END.split(book["title"])[0])):
         # "Serie, Book 2": Serientitel plus passende Bandnummer benennt den Band eindeutig
         cov = 1.0
         reasons[0] = (40, "Serientitel und Bandnummer passen")
-    other = next((s for s in siblings if s != book["title"] and (sig := significant(re.split(r"[:(\[]| - ", s)[0]) - series - head)
+    other = next((s for s in siblings if s != book["title"] and (sig := significant(HEAD_END.split(s)[0]) - series - head)
                   and len(sig) >= 2 and len(sig & have) == len(sig)), None)
     if not other:
         # ganzer Titel eines anderen Bandes steht im Treffer und nennt Wörter, die der gesuchte Titel nicht hat

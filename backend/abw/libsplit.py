@@ -251,12 +251,13 @@ def _trash(book: dict) -> str:
     path = root / book["rel_path"]
     if not path.exists():
         return "Der Sammelband liegt nicht mehr im Bestand"
-    bin_dir = config.LIBRARY_TRASH / date.today().isoformat() / book["lang"] / book["rel_path"]
+    trash = libraries.trash(root)
+    bin_dir = trash / date.today().isoformat() / book["lang"] / book["rel_path"]
     if bin_dir.exists():
         raise ValueError("Im Papierkorb liegt heute schon ein Ordner dieses Sammelbands")
     bin_dir.parent.mkdir(parents=True, exist_ok=True)
     os.rename(path, bin_dir)
-    return f"Sammelband in den Papierkorb verschoben ({bin_dir.relative_to(config.LIBRARY_TRASH)})"
+    return f"Sammelband in den Papierkorb verschoben ({bin_dir.relative_to(trash)})"
 
 
 def finish(progress=lambda msg: None) -> int:

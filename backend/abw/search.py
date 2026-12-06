@@ -55,6 +55,9 @@ PACK_UNSPLIT_TEXT = (". Die Länge je Band passt zu Audible, aber welche Bände 
 _auto: dict[int, dict] = {}  # Serien-ID -> Stand der automatischen Suche
 
 
+BOOK_GONE = "Das Buch gibt es im Bestand nicht mehr"  # gleicher Text im Trigger download_book_gone (db.py)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -437,7 +440,11 @@ def auto_file() -> int:
             c.execute("UPDATE download SET state='review', error=?, updated=? WHERE id=?", (f"Ablage nicht möglich: {exc}"[:300], _now(), r["id"]))
     # Eindeutig bessere Fassungen ersetzen den Bestand automatisch (alt geht in den Papierkorb)
     for r in c.execute("SELECT id, book_id, checks FROM download WHERE state='review' AND replaces=1 AND bundle IS NULL AND error IS NULL").fetchall():
-        book, _ = book_ctx(r["book_id"])
+        try:
+            book, _ = book_ctx(r["book_id"])
+        except LookupError:
+            c.execute("UPDATE download SET state='failed', error=?, updated=? WHERE id=?", (BOOK_GONE, _now(), r["id"]))
+            continue
         if not clear_upgrade(json.loads(r["checks"] or "[]"), book):
             continue
         try:
@@ -465,7 +472,11 @@ def verify_arrived(progress=lambda msg: None) -> str:
             split_bundle(dict(r))
             rows += c.execute("SELECT * FROM download WHERE parent_id=? AND state='arrived'", (r["id"],)).fetchall()  # Einzelbände gleich mitprüfen
             continue
-        book, siblings = book_ctx(r["book_id"])
+        try:
+            book, siblings = book_ctx(r["book_id"])
+        except LookupError:  # Buch inzwischen gelöscht: nur dieser Download scheitert, die übrigen werden geprüft
+            c.execute("UPDATE download SET state='failed', error=?, updated=? WHERE id=?", (BOOK_GONE, _now(), r["id"]))
+            continue
         progress(f"Prüft «{book['title']}»")
         v = verify.verify(book, importer.source_dir(dict(r)), release=r["release_title"] or "", siblings=siblings)
         pack = next((x for x in v["checks"] if x.get("kind") == "pack"), None)

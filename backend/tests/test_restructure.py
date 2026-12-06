@@ -33,6 +33,9 @@ class FakeAbs:
 @pytest.fixture
 def lib(tmp_path, monkeypatch):
     db.init()
+    c = db.conn()  # die Test-Datenbank ist geteilt: Downloads und Bücher anderer Tests sollen nicht mitzählen
+    c.execute("DELETE FROM download")
+    c.execute("UPDATE book SET owned=0")
     root = tmp_path / "lib"
     root.mkdir()
     monkeypatch.setattr(config, "LIBRARY_ROOT", {"en": root, "de": root})
@@ -139,3 +142,21 @@ def test_audiobookshelf_uebernimmt_nicht(lib):
     r = restructure.move(bid)
     assert not r["abs_ok"] and "noch nicht" in r["text"]
     assert (root / "Slow Saga/Book 3 - Slow/a.m4b").exists()
+
+
+def test_sammelumzug_laeuft_im_hintergrund(lib):
+    root, fake = lib
+    a, _, _ = add_book(root, fake, "First", "Misc/First", series="Batch Saga", seq="1")
+    b, _, _ = add_book(root, fake, "Second", "Misc/Second", series="Batch Saga", seq="2")
+    r = restructure.move_many([a, b, a])
+    assert r["job"]["total"] == 2
+    restructure._thread.join(5)
+    job = restructure.overview()["job"]
+    assert not job["running"] and job["done"] == 2 and job["text"] == "2 verschoben"
+    assert (root / "Batch Saga/Book 2 - Second/a.m4b").exists()
+    restructure._job["running"] = True  # zweiter Start während eines Laufs
+    try:
+        with pytest.raises(ValueError):
+            restructure.move_many([a])
+    finally:
+        restructure._job["running"] = False

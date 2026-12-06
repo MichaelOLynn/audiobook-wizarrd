@@ -963,5 +963,8 @@
  "Download fehlgeschlagen": "Échec du téléchargement",
  "Band {0}": "Tome {0}",
  "Ohne Titel": "Sans titre",
- "Termin offen": "date à confirmer"
+ "Termin offen": "date à confirmer",
+ "Ein Sammelumzug läuft schon": "Un déplacement groupé est déjà en cours",
+ "{0} Buchordner werden verschoben": "Déplacement de {0} dossiers de livres",
+ "Sammelumzug abgebrochen: {0}": "Déplacement groupé interrompu : {0}"
 }

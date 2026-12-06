@@ -963,5 +963,8 @@
  "Download fehlgeschlagen": "Download failed",
  "Band {0}": "Volume {0}",
  "Ohne Titel": "Untitled",
- "Termin offen": "date to be announced"
+ "Termin offen": "date to be announced",
+ "Ein Sammelumzug läuft schon": "A batch move is already running",
+ "{0} Buchordner werden verschoben": "Moving {0} book folders",
+ "Sammelumzug abgebrochen: {0}": "Batch move stopped: {0}"
 }

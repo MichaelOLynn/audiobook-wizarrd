@@ -34,8 +34,9 @@ def sources(folder: Path) -> list[Path]:
     return sorted((p for p in folder.rglob("*") if p.is_file() and p.suffix.lower() in SOURCES and not p.name.startswith(".")), key=natural)
 
 
-def trash_root() -> Path:
-    return config.LIBRARY_TRASH
+def trash_dir(book: dict) -> Path:
+    """Ordner im Papierkorb für die Originale eines Buchs, auf derselben Platte wie die Bibliothek."""
+    return libraries.trash(libraries.root(book)) / datetime.now().strftime("%Y-%m-%d") / book["lang"] / book["rel_path"]
 
 
 def plan(book: dict) -> dict:
@@ -51,6 +52,8 @@ def plan(book: dict) -> dict:
         problems.append("Im Ordner liegt schon eine M4B-Datei neben den Einzeldateien")
     elif len({p.suffix.lower() for p in files}) > 1:
         problems.append("Die Dateien haben verschiedene Formate")
+    elif trash_dir(book).exists():  # vor dem Umwandeln melden, nicht erst danach
+        problems.append("Im Papierkorb liegt heute schon ein Ordner dieses Buches")
     name = importer_clean(book["title"]) + ".m4b"
     return {"folder": str(folder) if folder else "", "files": len(files), "bytes": sum(p.stat().st_size for p in files),
             "target": name, "problems": problems}
@@ -147,8 +150,12 @@ def convert(book: dict, report=lambda pct: None) -> dict:
         raise
 
     # Originale in den Papierkorb (gleiche Platte, darum nur Umbenennen), dann die M4B an ihren Platz
-    bin_dir = trash_root() / datetime.now().strftime("%Y-%m-%d") / book["lang"] / book["rel_path"]
-    bin_dir.mkdir(parents=True, exist_ok=False)
+    bin_dir = trash_dir(book)
+    try:
+        bin_dir.mkdir(parents=True, exist_ok=False)
+    except Exception:
+        part.unlink(missing_ok=True)
+        raise
     moved = []
     try:
         for f in files:
@@ -161,6 +168,9 @@ def convert(book: dict, report=lambda pct: None) -> dict:
         for f, dst in moved:  # alles zurück an den alten Platz
             os.rename(dst, f)
         part.unlink(missing_ok=True)
+        for d in sorted((d for d in [bin_dir, *bin_dir.rglob("*")] if d.is_dir()), key=lambda d: -len(d.parts)):
+            if not any(d.iterdir()):
+                d.rmdir()  # leer zurückgelassene Ordner im Papierkorb
         raise
     for sub in sorted((d for d in folder.rglob("*") if d.is_dir()), key=lambda d: -len(d.parts)):
         if not any(sub.iterdir()):
@@ -229,11 +239,14 @@ def overview() -> dict:
         " LEFT JOIN edition e ON e.id=b.edition_id ORDER BY j.id DESC LIMIT 30")]
     pend = c.execute(f"SELECT COUNT(*) n, COALESCE(SUM(size),0) s FROM book WHERE id IN ({pending_sql()})").fetchone()
     counts = {r["state"]: r["n"] for r in c.execute("SELECT state, COUNT(*) n FROM convert_job GROUP BY state")}
-    bin_items = []
-    root = trash_root()
-    for day in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
-        files = [f for f in day.rglob("*") if f.is_file()]
-        bin_items.append({"day": day.name, "files": len(files), "bytes": sum(f.stat().st_size for f in files)})
+    days: dict[str, dict] = {}
+    for root in libraries.trash_roots():
+        for day in (p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+            files = [f for f in day.rglob("*") if f.is_file()]
+            d = days.setdefault(day.name, {"day": day.name, "files": 0, "bytes": 0})
+            d["files"] += len(files)
+            d["bytes"] += sum(f.stat().st_size for f in files)
+    bin_items = [days[k] for k in sorted(days)]
     return {"pending": pend["n"], "pending_bytes": pend["s"], "counts": counts, "jobs": jobs, "running": dict(progress_now) or None,
             "trash": bin_items, "auto": db.setting("auto_convert") == "1", "keep_days": 14}
 
@@ -243,12 +256,13 @@ def purge(older_than_days: int = 14) -> dict:
     import shutil
     from datetime import timedelta
     limit = (datetime.now() - timedelta(days=older_than_days)).strftime("%Y-%m-%d")
-    root, n, size = trash_root(), 0, 0
-    for day in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
-        if day.name > limit or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day.name):
-            continue
-        files = [f for f in day.rglob("*") if f.is_file()]
-        n += len(files)
-        size += sum(f.stat().st_size for f in files)
-        shutil.rmtree(day)
+    n, size = 0, 0
+    for root in libraries.trash_roots():
+        for day in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+            if day.name > limit or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day.name):
+                continue
+            files = [f for f in day.rglob("*") if f.is_file()]
+            n += len(files)
+            size += sum(f.stat().st_size for f in files)
+            shutil.rmtree(day)
     return {"removed": n, "bytes": size}
