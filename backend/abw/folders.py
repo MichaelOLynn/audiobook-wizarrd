@@ -1,7 +1,8 @@
 """Ordnerstruktur beim Ablegen: einstellbares Schema mit Platzhaltern.
 
 Platzhalter: {author} {series} {seq} {title} {narrator} {year} {asin}. «/» trennt Ordner, der letzte Teil ist der Buchordner.
-Text in <…> fällt weg, wenn ein Platzhalter darin leer ist: «<Book {seq} - >{title}» wird ohne Bandnummer nur «{title}»."""
+Text in <…> fällt weg, wenn ein Platzhalter darin leer ist: «<Book {seq} - >{title}» wird ohne Bandnummer nur «{title}».
+{seq:00} füllt die Bandnummer mit Nullen auf, so viele Stellen wie Nullen: aus 1 wird 01, aus 2.5 wird 02.5."""
 import re
 
 KEYS = ("author", "series", "seq", "title", "narrator", "year", "asin")
@@ -16,6 +17,7 @@ PRESETS = {
     "libation": ("{title}< [{asin}]>", "{title}< [{asin}]>"),
 }
 PH = re.compile(r"\{(\w+)\}")
+PAD = re.compile(r"\{seq:(0+)\}")
 OPT = re.compile(r"<([^<>]*)>")
 
 
@@ -23,12 +25,22 @@ def clean(name: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r'[/\\\0<>|"?*]', " ", name)).strip(" .")
 
 
+def _plain(scheme: str) -> str:
+    """Schema ohne Stellenangabe: {seq:00} zählt überall wie {seq}."""
+    return PAD.sub("{seq}", scheme)
+
+
+def _pad(seq: str, width: int) -> str:
+    """Nur die Zahl vorne auffüllen: 2.5 → 02.5, 1-3 → 01-3."""
+    return re.sub(r"^\d+", lambda m: m.group().zfill(width), seq)
+
+
 def problem(scheme: str, single: bool = False) -> str | None:
     """Fehler im Schema als Text, sonst None."""
-    s = (scheme or "").strip()
+    s = _plain((scheme or "").strip())
     if not s:
         return "Das Schema ist leer"
-    if bad := [k for k in PH.findall(s) if k not in KEYS]:
+    if bad := [k for k in re.findall(r"\{(\w+(?::[^{}]*)?)\}", s) if k not in KEYS]:
         return f"Unbekannter Platzhalter: {{{bad[0]}}}"
     if re.sub(r"<[^<>]*>", "", s).count("<") or re.sub(r"<[^<>]*>", "", s).count(">"):
         return "Spitze Klammern < > müssen paarweise stehen und dürfen nicht verschachtelt sein"
@@ -61,11 +73,11 @@ def _segments(scheme: str) -> list[str]:
 def split(scheme: str, vals: dict) -> tuple[list[str], list[str]]:
     """Ordnerteile zum Schema, getrennt in Gruppe (Serie, Autor) und Band. Leere Teile fallen weg."""
     v = {k: str(vals.get(k) or "").strip() for k in KEYS}
-    fill = lambda text: PH.sub(lambda m: v.get(m.group(1), ""), text)
-    opt = lambda text: OPT.sub(lambda m: fill(m.group(1)) if all(v.get(k) for k in PH.findall(m.group(1))) else "", text)
+    fill = lambda text: PH.sub(lambda m: v.get(m.group(1), ""), PAD.sub(lambda m: _pad(v["seq"], len(m.group(1))), text))
+    opt = lambda text: OPT.sub(lambda m: fill(m.group(1)) if all(v.get(k) for k in PH.findall(_plain(m.group(1)))) else "", text)
     head, tail = [], []
     for seg in _segments(scheme):
-        target = tail if tail or BOOK_KEYS & set(PH.findall(seg)) else head
+        target = tail if tail or BOOK_KEYS & set(PH.findall(_plain(seg))) else head
         target.extend(p for p in (clean(fill(x)) for x in opt(seg).split("/")) if p)
     if not tail:
         tail = [clean(v["title"]) or "Unbenannt"]
@@ -81,7 +93,7 @@ def render(scheme: str, vals: dict) -> tuple[str, str]:
 
 def volume_dir(scheme: str) -> re.Pattern | None:
     """Muster für einen eigenen Ordner je Band («…/Book 2/Titel»), sonst None."""
-    segs = _segments(scheme)
+    segs = _segments(_plain(scheme))
     if not any("{seq}" in x for x in segs[:-1]) and "/" not in segs[-1].replace(">", "").split("{title}")[0]:
         return None
     return volume_prefix(scheme, None)
@@ -90,7 +102,7 @@ def volume_dir(scheme: str) -> re.Pattern | None:
 def volume_prefix(scheme: str, seq: str | None) -> re.Pattern | None:
     """Muster für einen Ordner derselben Bandnummer nach diesem Schema: «Book 2» trifft nicht «Book 2.5» oder «Book 21».
     Ohne Nummer: irgendeine Bandnummer."""
-    seg = next((x for x in _segments(scheme) if "{seq}" in x), None)
+    seg = next((x for x in _segments(_plain(scheme)) if "{seq}" in x), None)
     if seg is None:
         return None
     raw = seg.replace("<", "").replace(">", "").split("/")

@@ -1193,6 +1193,8 @@ def config_put(body: ConfigSave):
                 raise HTTPException(400, f"{name}: nur Kennungen mit Komma getrennt")
             if f.kind == "libs" and value and not config.libs_ok(value):
                 raise HTTPException(400, f"{name}: jede Bibliothek braucht eine ID, die Sprache en, de oder fr und einen Ordner, der mit / beginnt")
+            if f.kind == "libs" and value and not all(config.trash_ok(r) for r in json.loads(value)):
+                raise HTTPException(400, f"{name}: der Papierkorb einer Bibliothek muss mit / beginnen; innerhalb der Bibliothek braucht er einen Ordner mit Punkt am Anfang, etwa .abw-trash")
             if f.kind == "region" and value and value.lower() not in config.REGIONS:
                 raise HTTPException(400, f"{name}: unbekannter Audible-Store")
             if f.kind == "scheme" and (err := folders.problem(value, single=name == "FOLDER_SINGLE")):

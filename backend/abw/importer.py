@@ -103,7 +103,7 @@ def teil_dir(target: Path, lang: str) -> Path:
     if tmp.exists():
         root = config.lib_root(libraries.lib_for_path(lang, tmp), lang)
         rel = tmp.relative_to(root) if tmp.is_relative_to(root) else Path(tmp.name)
-        bin_dir = libraries.trash(root) / datetime.now().strftime("%Y-%m-%d") / lang / "abgebrochen" / f"{rel}-{datetime.now():%H%M%S-%f}"
+        bin_dir = libraries.trash_for(root) / datetime.now().strftime("%Y-%m-%d") / lang / "abgebrochen" / f"{rel}-{datetime.now():%H%M%S-%f}"
         bin_dir.parent.mkdir(parents=True, exist_ok=True)
         os.rename(tmp, bin_dir)
     tmp.mkdir(parents=True)
@@ -279,7 +279,7 @@ def replace_plan(book: dict, download: dict) -> dict:
     """Was würde ersetzt? Ändert nichts."""
     root, src = libraries.root(book), source_dir(download)
     target = root / (book.get("rel_path") or "")
-    bin_dir = libraries.trash(root) / datetime.now().strftime("%Y-%m-%d") / book["lang"] / (book.get("rel_path") or "")
+    bin_dir = libraries.trash_for(root) / datetime.now().strftime("%Y-%m-%d") / book["lang"] / (book.get("rel_path") or "")
     files = _files(src)
     problems = []
     if not book.get("rel_path") or not target.is_dir():
@@ -377,7 +377,7 @@ def execute(book: dict, download: dict, overwrite: bool = False) -> str:
         return _merge_into(book, src, target, p["files"])
     if target.exists():
         root = libraries.root(book)
-        bin_dir = libraries.trash(root) / datetime.now().strftime("%Y-%m-%d") / book["lang"] / target.relative_to(root)
+        bin_dir = libraries.trash_for(root) / datetime.now().strftime("%Y-%m-%d") / book["lang"] / target.relative_to(root)
         if bin_dir.exists():
             raise ValueError("Im Papierkorb liegt heute schon ein Ordner dieses Buches")
     tmp = teil_dir(target, book["lang"])

@@ -251,7 +251,7 @@ def _trash(book: dict) -> str:
     path = root / book["rel_path"]
     if not path.exists():
         return "Der Sammelband liegt nicht mehr im Bestand"
-    trash = libraries.trash(root)
+    trash = libraries.trash_for(root)
     bin_dir = trash / date.today().isoformat() / book["lang"] / book["rel_path"]
     if bin_dir.exists():
         raise ValueError("Im Papierkorb liegt heute schon ein Ordner dieses Sammelbands")

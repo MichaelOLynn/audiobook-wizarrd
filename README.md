@@ -373,7 +373,8 @@ Open **`http://<your-server>:8790`** and follow the setup wizard:
 3. **Audiobookshelf** – address and API key: test and save *(required)*
 4. **Libraries** – pick your English, German and/or French library from the list (no IDs to look up), plus their folders
    as ABW sees them (default `/library-root/audiobooks-en`, `-de` and `-fr`, only asked for languages you picked)
-   *(required)*. More libraries of the same languages can be added here too, each with its own folder
+   *(required)*. More libraries of the same languages can be added here too, each with its own folder and, if you
+   like, its own trash folder (by default a library on another drive gets `.abw-trash` inside it)
 5. **Folder structure** – how new books are filed (see below)
 6. **Prowlarr** – test the connection, tick the indexers ABW may use
 7. **SABnzbd / qBittorrent** – download clients and their finished-download folders
@@ -581,6 +582,7 @@ disk; nothing is deleted without you pressing a button. Without import, ABW is r
 Yes, in the wizard or under *Settings → Connections → Folder structure*. Pick a template or write your own scheme with
 `{author}`, `{series}`, `{seq}`, `{title}`, `{narrator}`, `{year}` and `{asin}`; `/` separates folders. Text in `< >` is dropped when a
 value inside is missing, so `{author}/{series}/<Book {seq} - >{title}` files a book without a number simply as its title.
+Write `{seq:00}` to pad the number with zeros: `<{seq:00} - >{title}` gives `01 - Title`.
 A folder per volume works too: `{author}/{series}/<Book {seq}/>{title}`. If a series already has volumes in your library,
 new ones go next to them, whatever the scheme says. ABW never moves existing folders.
 Coming from **Libation**? The template *Like Libation* files books as `Title [ASIN]`, the same as Libation's default, and

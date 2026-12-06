@@ -233,8 +233,10 @@ def test_band_waits_while_its_best_or_strong_hit_loads_for_another_band():
         dl = c.execute("INSERT INTO download(book_id, source, release_title, guid, marker, state, created, updated) VALUES(?,?,?,?,?,?,?,?)",
                        (other, "torrent", "Table Cards - Twin Author", "weak", "abw-test-twin", "downloading", "2026", "2026")).lastrowid
         assert listed()
+        search._scored.clear()  # andere Regeln bei gleichen Eingaben: gibt es im Betrieb nur nach einem Neustart
         scores["weak"] = 85  # stark genug, auch wenn ein anderer gleich gut oder besser wäre
         assert not listed()
+        search._scored.clear()
         scores["weak"] = 45
         c.execute("UPDATE download SET guid='top' WHERE id=?", (dl,))
         assert not listed()

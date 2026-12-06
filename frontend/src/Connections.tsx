@@ -50,7 +50,7 @@ export const GROUPS: Group[] = [
       { name: 'AUDIBLE_REGION_DE', label: t('Audible-Store der deutschen Bibliothek'), type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v.ABS_LIBRARY_DE },
       { name: 'AUDIBLE_REGION_FR', label: t('Audible-Store der französischen Bibliothek'), type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v.ABS_LIBRARY_FR },
       { name: 'ABS_LIBRARIES_MORE', label: t('Weitere Bibliotheken'), type: 'libs', hint: t('Weitere Hörbuch-Bibliotheken derselben Sprachen, etwa getrennt nach Genre oder für andere Personen. ABW liest den Bestand aus allen. Fehlende Bände landen in der Bibliothek, in der die Serie schon liegt. Benutzer mit verknüpftem Audiobookshelf-Konto sehen in ABW nur die Bibliotheken, die sie dort sehen.') },
-      { name: 'LIBRARY_TRASH', label: t('Papierkorb'), hint: t('Auf derselben Platte wie die Bibliotheken') },
+      { name: 'LIBRARY_TRASH', label: t('Papierkorb'), hint: t('Für ersetzte und umgewandelte Bücher. Bibliotheken auf einem anderen Laufwerk nutzen stattdessen einen eigenen Ordner .abw-trash.') },
       { name: 'IMPORT_ENABLED', label: t('ABW darf Bücher in die Bibliothek legen'), type: 'checkbox' },
       { name: 'IMPORT_HARDLINK', label: t('Hardlinks statt Kopien, wenn Downloads und Bibliothek auf derselben Platte liegen'), type: 'checkbox' },
     ],
@@ -131,10 +131,10 @@ export const GROUPS: Group[] = [
 
 const input = 'h-10 w-full rounded-lg border border-line bg-bg px-3 text-sm'
 
-interface MoreLib { id: string; lang: Lang; root: string }
+interface MoreLib { id: string; lang: Lang; root: string; trash?: string }
 const parseMore = (v: string): MoreLib[] => { try { const r = JSON.parse(v || '[]'); return Array.isArray(r) ? r : [] } catch { return [] } }
 
-/** Weitere Bibliotheken: je Zeile Bibliothek, Sprache und Ordner aus Sicht von ABW. Gespeichert als JSON. */
+/** Weitere Bibliotheken: je Zeile Bibliothek, Sprache, Ordner und (freiwillig) Papierkorb aus Sicht von ABW. Gespeichert als JSON. */
 function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: string; onChange: (v: string) => void; libs: Library[]; taken: string[]; label: string; hint?: string }) {
   const rows = parseMore(value)
   const put = (next: MoreLib[]) => onChange(next.length ? JSON.stringify(next) : '')
@@ -160,6 +160,7 @@ function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: s
                 <option value="fr">{t('Französisch')}</option>
               </select>
               <input aria-label={t('Ordner in ABW')} placeholder={t('Ordner in ABW, z. B. /library-root/litrpg')} className={`${input} col-span-2 sm:col-span-1`} value={r.root} onChange={e => edit(i, { root: e.target.value })} />
+              <input aria-label={t('Papierkorb (optional)')} placeholder={t('Papierkorb (optional), leer = automatisch')} title={t('Muss auf demselben Laufwerk wie die Bibliothek liegen, sonst nutzt ABW .abw-trash in der Bibliothek')} className={`${input} col-span-2 sm:order-last sm:col-span-4`} value={r.trash ?? ''} onChange={e => edit(i, { trash: e.target.value || undefined })} />
             </div>
           )
         })}

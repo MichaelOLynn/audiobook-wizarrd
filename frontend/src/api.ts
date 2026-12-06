@@ -91,24 +91,35 @@ export function clearCache() {
   navigator.serviceWorker?.controller?.postMessage({ type: 'clear' })
 }
 
-/** Lädt `path` und bei `refreshMs` regelmässig neu. Mit `cache` zeigt es zuerst die gespeicherte Antwort und ersetzt sie still. */
+/** So lange wartet das Auffrischen im Intervall auf eine laufende Anfrage; danach gilt sie als hängengeblieben. */
+const STALLED_MS = 120_000
+
+/** Lädt `path` und bei `refreshMs` regelmässig neu, aber nicht, solange die vorige Anfrage noch läuft. Mit `cache` zeigt es zuerst die gespeicherte Antwort und ersetzt sie still. */
 export function useData<T>(path: string | null, refreshMs = 0, cache = false) {
   const [data, setData] = useState<T | null>(() => cached<T>(path, cache))
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(() => !cached(path, cache))
   const current = useRef(path)
+  const latest = useRef(0)  // Nummer der neusten Anfrage: nur ihre Antwort zählt
+  const pending = useRef(new Map<number, { path: string; since: number }>())  // laufende Anfragen
   const load = useCallback(async (quiet = false) => {
     if (!path) return
+    const id = ++latest.current
+    const fresh = () => id === latest.current && current.current === path
+    pending.current.set(id, { path, since: Date.now() })
     if (!quiet) setLoading(true)
     try {
       const d = await api<T>(path)
-      if (current.current === path) {
+      if (fresh()) {
         setData(d); setError(null)
         if (cache) try { localStorage.setItem(cacheKey(path), JSON.stringify(d)) } catch { /* Speicher voll oder privat: dann ohne Zwischenspeicher */ }
       }
     } catch (e) {
-      if (current.current === path) setError((e as Error).message)
-    } finally { setLoading(false) }
+      if (fresh()) setError((e as Error).message)
+    } finally {
+      pending.current.delete(id)
+      if (id === latest.current) setLoading(false)
+    }
   }, [path, cache])
   useEffect(() => {
     current.current = path
@@ -117,9 +128,10 @@ export function useData<T>(path: string | null, refreshMs = 0, cache = false) {
   }, [path, cache, load])
   useEffect(() => {
     if (!refreshMs) return
-    const tx = setInterval(() => { if (!document.hidden) load(true) }, refreshMs)
+    const busy = () => [...pending.current.values()].some(p => p.path === path && Date.now() - p.since < STALLED_MS)
+    const tx = setInterval(() => { if (!document.hidden && !busy()) load(true) }, refreshMs)
     return () => clearInterval(tx)
-  }, [refreshMs, load])
+  }, [refreshMs, load, path])
   return { data, error, loading, reload: () => load(true) }
 }
 

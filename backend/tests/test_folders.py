@@ -41,6 +41,22 @@ def test_bandnummer_erkennen():
     assert folders.volume_prefix("{series}/{series} {seq} - {title}", "2") is None
 
 
+def test_bandnummer_mit_nullen_auffuellen():
+    s = "{author}/[Series] {series}/<{seq:00} - >{title}"
+    assert folders.problem(s) is None
+    for seq, name in (("1", "01 - T"), ("12", "12 - T"), ("100", "100 - T"), ("2.5", "02.5 - T"), ("1-3", "01-3 - T"), ("", "T")):
+        assert folders.render(s, {"author": "A", "series": "S", "seq": seq, "title": "T"}) == ("A/[Series] S", name)
+        if seq:  # der eigene Ordner wird als derselbe Band erkannt
+            assert folders.volume_prefix(s, seq).match(name)
+    assert not folders.volume_prefix(s, "2").match("02.5 - T")
+    # Eigener Ordner je Band, und {seq:00} allein im Bandordner
+    assert folders.split("{series}/{seq:000}/{title}", MISTBORN) == (["Mistborn"], ["002", "The Well of Ascension"])
+    assert folders.volume_dir("{series}/<Book {seq:00}/>{title}").match("Book 02")
+    assert folders.volume_dir(s) is None
+    for bad in ("{series}/{seq:2} {title}", "{series}/{seq:} {title}", "{series:00}/{title}"):
+        assert folders.problem(bad)
+
+
 def test_ablage_nach_schema(monkeypatch):
     db.init()
     c = db.conn()

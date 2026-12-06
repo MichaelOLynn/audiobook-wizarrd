@@ -69,7 +69,8 @@ export function FolderForm({ cfg, onSaved, saveLabel = t('Speichern') }: { cfg: 
       </div>
       <p className="mt-2 text-xs text-muted">
         {t('Platzhalter:')} <code>{'{author}'}</code> <code>{'{series}'}</code> <code>{'{seq}'}</code> <code>{'{title}'}</code> <code>{'{narrator}'}</code> <code>{'{year}'}</code> <code>{'{asin}'}</code>.{' '}
-        {t('«/» trennt Ordner. Text in < > fällt weg, wenn ein Wert darin fehlt, etwa die Bandnummer.')}
+        {t('«/» trennt Ordner. Text in < > fällt weg, wenn ein Wert darin fehlt, etwa die Bandnummer.')}{' '}
+        <code>{'{seq:00}'}</code> {t('schreibt die Bandnummer zweistellig: 01 statt 1.')}
       </p>
       <div className="mt-4 rounded-lg bg-surface-2 p-3 text-sm" aria-live="polite">
         <p className="mb-1 flex items-center gap-1.5 font-semibold"><FolderTree size={15} aria-hidden />{t('Beispiele')}</p>

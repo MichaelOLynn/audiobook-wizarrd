@@ -57,10 +57,10 @@ def libs(monkeypatch):
 
 
 def test_konfiguration():
-    assert config.parse_libs('[{"id": "x", "lang": "it"}, {"id": "", "lang": "en"}, {"id": "y", "lang": "de"}]') == [{"id": "y", "lang": "de", "root": ""}]
+    assert config.parse_libs('[{"id": "x", "lang": "it"}, {"id": "", "lang": "en"}, {"id": "y", "lang": "de"}]') == [{"id": "y", "lang": "de", "root": "", "trash": ""}]
     assert config.parse_libs("kaputt") == []
     assert config.libs_ok('[{"id": "x", "lang": "en", "root": "/a"}]') and not config.libs_ok('[{"id": "x", "lang": "en", "root": "a"}]')
-    assert config.parse_libs('[{"id": "f", "lang": "fr", "root": "/lib/fr2"}]') == [{"id": "f", "lang": "fr", "root": "/lib/fr2"}]
+    assert config.parse_libs('[{"id": "f", "lang": "fr", "root": "/lib/fr2"}]') == [{"id": "f", "lang": "fr", "root": "/lib/fr2", "trash": ""}]
 
 
 def test_bestand_aus_allen_bibliotheken(libs):

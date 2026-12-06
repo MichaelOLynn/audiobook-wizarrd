@@ -255,6 +255,28 @@ def test_auto_import_takes_every_safe_download_but_not_replacements(monkeypatch)
     assert {manual, automatic} <= set(done) and replace not in done and hint not in done
 
 
+def test_download_whose_book_was_deleted_does_not_block_the_others(monkeypatch):
+    """Buch nach der Aufteilung gelöscht: dieser Download scheitert, die übrigen werden trotzdem geprüft und abgelegt."""
+    name, ids = series(owned=(3,))
+    c = db.conn()
+    add = lambda book, marker, state="arrived", replaces=0: c.execute(
+        "INSERT INTO download(book_id, source, release_title, marker, state, auto, created, updated, parent_id, replaces, checks)"
+        " VALUES(?,?,?,?,?,?,?,?,?,?,?)", (book, "usenet", f"Aus Sammelband: {name} 1-3", marker, state, 1, "2026", "2026", 1, replaces, "[]")).lastrowid
+    gone, ok = add(ids[0], "abw-t-gone"), add(ids[1], "abw-t-ok")
+    gone_upgrade = add(ids[2], "abw-t-gone-up", "review", 1)
+    c.execute("DELETE FROM book WHERE id IN (?,?)", (ids[0], ids[2]))
+    done = []
+    monkeypatch.setattr(db, "setting", lambda key: "1" if key == "auto_import" else None)
+    monkeypatch.setattr(search, "import_download", lambda i: done.append(i))
+    from abw import verify
+    monkeypatch.setattr(verify, "verify", lambda book, folder, speech=True, release="", siblings=(): {"verdict": "passed", "checks": [], "files": 1, "minutes": 0})
+    search.verify_arrived()
+    state = lambda i: c.execute("SELECT state, error FROM download WHERE id=?", (i,)).fetchone()
+    assert state(gone)["state"] == "failed" and state(gone)["error"] == "Das Buch gibt es im Bestand nicht mehr"
+    assert state(gone_upgrade)["state"] == "failed"
+    assert state(ok)["state"] == "verified" and ok in done
+
+
 def test_clear_upgrade_is_replaced_automatically_only_when_everything_is_green(monkeypatch):
     """Eindeutig bessere Fassungen ersetzen den Bestand selbst; Hinweise oder laufendes Hören halten an."""
     ok = lambda n: {"name": n, "status": "ok", "text": ""}

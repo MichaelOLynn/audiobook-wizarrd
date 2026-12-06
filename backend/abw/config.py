@@ -159,8 +159,22 @@ def parse_libs(text: str) -> list[dict]:
         rows = json.loads(text) if text.strip() else []
     except ValueError:
         return []
-    return [{"id": str(r["id"]).strip(), "lang": r["lang"], "root": str(r.get("root") or "").strip()}
+    return [{"id": str(r["id"]).strip(), "lang": r["lang"], "root": str(r.get("root") or "").strip(),
+             "trash": str(r.get("trash") or "").strip() if trash_ok(r) else ""}
             for r in rows if isinstance(r, dict) and str(r.get("id") or "").strip() and r.get("lang") in AUDIBLE_LANG]
+
+
+def trash_ok(row: dict) -> bool:
+    """Taugt der eigene Papierkorb einer weiteren Bibliothek? Leer = automatisch. Innerhalb der Bibliothek braucht er einen
+    Ordner mit Punkt am Anfang, sonst liest Audiobookshelf ihn als Bücher ein."""
+    text, root = str(row.get("trash") or "").strip(), str(row.get("root") or "").strip()
+    if not text:
+        return True
+    trash = Path(os.path.normpath(text))
+    if not trash.is_absolute() or trash == Path("/"):
+        return False
+    base = Path(os.path.normpath(root)) if root else None
+    return not (base and trash.is_relative_to(base)) or any(x.startswith(".") for x in trash.relative_to(base).parts)
 
 
 def libs_ok(text: str) -> bool:
@@ -202,7 +216,8 @@ def reload(conn=None) -> None:
     libs = {lib: {"id": lib, "lang": lang, "root": g["LIBRARY_ROOT"][lang], "main": True} for lang, lib in g["ABS_LIBRARIES"].items() if lib}
     for r in g["ABS_LIBRARIES_MORE"]:
         if r["id"] not in libs:
-            libs[r["id"]] = {"id": r["id"], "lang": r["lang"], "root": Path(r["root"]) if r["root"] else None, "main": False}
+            libs[r["id"]] = {"id": r["id"], "lang": r["lang"], "root": Path(r["root"]) if r["root"] else None, "main": False,
+                             "trash": Path(r["trash"]) if r["trash"] else None}
     g["LIBS"] = libs
     region = {lang: g[f"AUDIBLE_REGION_{lang.upper()}"] for lang in CONTENT_LANGS}
     g["AUDIBLE_SITE"] = {lang: REGIONS[r][0] for lang, r in region.items()}  # für Links auf die Audible-Seite

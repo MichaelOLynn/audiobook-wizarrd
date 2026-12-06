@@ -36,35 +36,6 @@ def root(book) -> Path:
     return config.lib_root(lib_of(book), book["lang"])
 
 
-def same_fs(src: Path, dst: Path) -> bool:
-    """Liegen beide auf derselben Platte (dann ist Verschieben ein Umbenennen)? Fehlt dst, zählt der nächste Ordner darüber."""
-    probe = dst
-    while not probe.exists() and probe != probe.parent:
-        probe = probe.parent
-    return os.stat(src).st_dev == os.stat(probe).st_dev
-
-
-def trash(lib_root: Path) -> Path:
-    """Papierkorb für Ordner aus einer Bibliothek: LIBRARY_TRASH, wenn er auf derselben Platte liegt, sonst `.abw-trash` im
-    Ordner der Bibliothek. Über Plattengrenzen hinweg schlüge os.rename fehl."""
-    try:
-        if same_fs(lib_root, config.LIBRARY_TRASH):
-            return config.LIBRARY_TRASH
-    except OSError:  # Bibliothek nicht eingebunden: das Verschieben scheitert dann ohnehin mit klarer Meldung
-        return config.LIBRARY_TRASH
-    return lib_root / ".abw-trash"
-
-
-def trash_roots() -> list[Path]:
-    """Alle Papierkörbe: LIBRARY_TRASH und die eigenen der Bibliotheken auf anderen Platten."""
-    out = [config.LIBRARY_TRASH]
-    for x in config.LIBS.values():
-        t = config.lib_root(x["id"], x["lang"]) / ".abw-trash"
-        if t not in out and t.is_dir():
-            out.append(t)
-    return out
-
-
 def lib_for_path(lang: str, path: Path) -> str | None:
     """Bibliothek, unter deren Ordner ein Pfad liegt (der längste passende Ordner gewinnt)."""
     best, size = config.main_lib(lang), -1
@@ -161,3 +132,43 @@ def series_visible(ok: set[str] | None, series_id: int) -> bool:
         return True
     return any(r["library"] in ok for r in c.execute(
         "SELECT DISTINCT library FROM book WHERE library IS NOT NULL AND edition_id IN (SELECT id FROM edition WHERE series_id=?)", (series_id,)))
+
+
+# --- Papierkorb ---
+
+TRASH_DIR = ".abw-trash"  # Papierkorb in einer Bibliothek; Audiobookshelf überspringt Pfade mit einem Punkt-Ordner
+
+
+def same_fs(src: Path, dst: Path) -> bool:
+    """Liegen beide auf demselben Dateisystem (also nur Umbenennen, kein Kopieren)? dst darf noch fehlen."""
+    probe = dst
+    while not probe.exists() and probe != probe.parent:
+        probe = probe.parent
+    return os.stat(src).st_dev == os.stat(probe).st_dev
+
+
+def trash_for(lib_root: Path) -> Path:
+    """Papierkorb für Bücher einer Bibliothek: ihr eigener (trash in ABS_LIBRARIES_MORE), sonst LIBRARY_TRASH. Liegt der auf
+    einem anderen Laufwerk, dann .abw-trash in der Bibliothek selbst, damit jedes Verschieben ein Umbenennen bleibt."""
+    own = next((x["trash"] for x in config.LIBS.values() if x["root"] == lib_root and x.get("trash")), None)
+    want = own or config.LIBRARY_TRASH
+    try:
+        if not lib_root.is_dir() or same_fs(lib_root, want):
+            return want
+    except OSError:
+        return want
+    return lib_root / TRASH_DIR
+
+
+def trash_root(book) -> Path:
+    return trash_for(root(book))
+
+
+def trash_roots() -> list[Path]:
+    """Alle Papierkörbe in Gebrauch: LIBRARY_TRASH, dazu je Bibliothek ihr eigener und .abw-trash, wo es sie gibt."""
+    out = [config.LIBRARY_TRASH]
+    roots = [*config.LIBRARY_ROOT.values(), *(x["root"] for x in config.LIBS.values())]
+    for p in [*(Path(r) / TRASH_DIR for r in roots if r), *(x["trash"] for x in config.LIBS.values() if x.get("trash"))]:
+        if p not in out and p.is_dir():
+            out.append(p)
+    return out
