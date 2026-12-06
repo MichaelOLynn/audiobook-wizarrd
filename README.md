@@ -8,15 +8,18 @@
 A self-hosted audiobook stack around [Audiobookshelf](https://www.audiobookshelf.org/): it keeps your series complete (the job
 Sonarr does for TV shows), checks and files every download, and adds requests, stats and its own listening app.
 
+**Just want your series complete?** Pick **[Essential](#-essential-or-complete)** in the setup wizard: library, missing books,
+calendar and downloads – nothing else. Player, discover, stats and more users are one switch away whenever you want them.
+
 [![CI](https://github.com/moritzfrey95-beep/audiobook-wizarrd/actions/workflows/ci.yml/badge.svg)](https://github.com/moritzfrey95-beep/audiobook-wizarrd/actions/workflows/ci.yml)
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
-![Version](https://img.shields.io/badge/version-0.10.28-d23a63)
+![Version](https://img.shields.io/badge/version-0.11.9-d23a63)
 ![Docker](https://img.shields.io/badge/docker-ready-2496ED?logo=docker&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-app-3DDC84?logo=android&logoColor=white)
 ![Languages](https://img.shields.io/badge/UI-English%20%7C%20Deutsch%20%7C%20Fran%C3%A7ais-555)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/audiobookwizarrd)
 
-[Features](#-features) · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [Android app](#-android-app) · [Configuration](#%EF%B8%8F-configuration) · [How it works](#-how-it-works) · [FAQ](#-faq) · [Deutsch](#-deutsch)
+[Essential](#-essential-or-complete) · [Features](#-features) · [Screenshots](#-screenshots) · [Quick start](#-quick-start) · [Android app](#-android-app) · [Configuration](#%EF%B8%8F-configuration) · [How it works](#-how-it-works) · [FAQ](#-faq) · [Deutsch](#-deutsch)
 
 <img src="docs/screenshots/series.png?v=0.10.22" alt="Series overview" width="900">
 
@@ -45,6 +48,34 @@ Everything runs on your own server. ABW talks only to services you run yourself 
 
 > **Status:** early (0.x). ABW is used every day on one home server with a library of several thousand audiobooks.
 > Expect rough edges, and please [open an issue](../../issues) when you find one.
+
+---
+
+## 🎯 Essential or complete
+
+ABW can do a lot – but you do not have to start with all of it. The setup wizard asks first how much you want:
+
+- **Essential:** your series with every volume, the list of **missing books**, the **release calendar**, notifications and the
+  admin area with search, downloads and the arrival check. No player, no extra users, no discover. A lean Sonarr for audiobooks.
+- **Complete:** everything – adds the built-in player and Android app, To Read, discover and recommendations, ratings, listening
+  history, year in review, statistics and more users.
+- **Choose yourself:** turn features on one by one.
+
+You can change this any time under *Settings → Features*. Whatever you turn off disappears from the navigation for everyone and
+its background jobs stop; saved data stays, so switching back on picks up where you left off.
+
+<p align="center">
+<img src="docs/screenshots/essential-wizard.png?v=0.11.9" alt="Setup wizard: Essential, Complete or choose yourself" width="660">
+</p>
+
+| Essential on the desktop | Essential on the phone |
+|---|---|
+| <img src="docs/screenshots/essential.png?v=0.11.9" alt="Series overview in Essential mode" width="600"> | <img src="docs/screenshots/m-essential.png?v=0.11.9" alt="Series overview in Essential mode on the phone" width="220"> |
+| <img src="docs/screenshots/missing.png?v=0.11.9" alt="Missing books with filters" width="600"> | <img src="docs/screenshots/m-missing.png?v=0.11.9" alt="Missing books on the phone" width="220"> |
+
+<p align="center">
+<img src="docs/screenshots/features.png?v=0.11.9" alt="Settings: turn features on or off" width="760">
+</p>
 
 ---
 
@@ -122,7 +153,14 @@ Audiobookshelf account, so other clients keep working side by side.
 - Your server address on first start, nothing else; no account data is stored in the APK
 
 ### 📚 Library – every series, complete
-- **Every series with all its volumes** from the public Audible catalogue (audible.com and audible.de): covers, release dates, runtimes, narrators
+- **Every series with all its volumes** from the public Audible catalogue: covers, release dates, runtimes, narrators. The Audible
+  store is chosen per library (audible.com, .co.uk, .ca, .com.au, .de, .fr …); above the list you see how many series still wait for
+  their check, how far a running check is and when the next one starts
+- **Missing books** as one list: every volume you do not have yet, filtered by *Monitored*, *Other language*, *Turned off* or *All*
+  and by language, with a search field. Start an automatic or a guided search right from the row
+- **Volumes Audible does not carry:** some publishers sell new volumes only in their own shop. ABW checks
+  [Audiobook Guild](https://www.audiobookguild.com/), AudioSilo and (with a free API key) [Hardcover](https://hardcover.app/)
+  once a week per series and adds those volumes as missing or announced; Hardcover also knows e-books and announces volumes early
 - **Status at a glance:** complete, incomplete, new book coming, actively searching, downloading, in review
 - **English, German and French editions on one card**, plus alternative recordings (full cast, dramatized, other narrators) as their own rows
 - **Standalone books** grouped per author, **omnibus editions** recognised and not counted as missing volumes
@@ -170,7 +208,8 @@ Audiobookshelf account, so other clients keep working side by side.
 - **My ratings** and a **top list per tag** (your best LitRPG, your best Cozy Fantasy …)
 
 ### 🔎 Workshop – search, download, check, import (admins)
-- Search via **[Prowlarr](https://prowlarr.com/)** across your Usenet and torrent indexers, with several query variants per volume
+- Search via **[Prowlarr](https://prowlarr.com/)** across your Usenet and torrent indexers, with several query variants per volume;
+  magnet-only indexers (no download link, just a magnet) work too
 - Download via **SABnzbd** (or anything with its API) or **NZBGet**, and **qBittorrent**, **Transmission**, **Deluge**, **Real-Debrid** or
   **TorBox**, each into its own folder; finished torrents are stopped, or keep seeding if you switch that on (private trackers)
 - **Scoring with reasons:** every result is rated *sure*, *possible* or *rejected* – and ABW tells you why (title, volume number,
@@ -201,7 +240,10 @@ Audiobookshelf account, so other clients keep working side by side.
   and the book is matched with Audible by ASIN
 - **Re-file your existing library**: Management › Tools lists every book that is not filed by your scheme, old → new, and moves it
   with one click (a rename on the same drive: Audiobookshelf keeps the item with progress, bookmarks and collections, hardlinks stay); every move can be undone
-- **Better editions replace worse ones** automatically; old files go to a **trash folder**, nothing is deleted without a button press
+- **Better editions replace worse ones** automatically; old files go to a **trash folder** on the same drive (a library
+  on another drive gets its own), nothing is deleted without a button press
+- **ASIN matching:** books in Audiobookshelf without an ASIN get one when the match is sure; where another Audible edition fits
+  your files better (runtime, narrator, chapters), *Management › Tools* suggests it with the reasons and lets you apply or keep
 - **Quality upgrade:** lists books with weak audio (bitrate below a threshold you set) or shorter than on Audible, and searches for a
   better edition – by hand or automatically, three books an hour. A new copy only replaces the old one after the arrival check finds
   it clearly better
@@ -226,8 +268,9 @@ Audiobookshelf account, so other clients keep working side by side.
 ### 🧰 Built for self-hosters
 - **One Docker image**, SQLite, no external database; slim by default, with an optional `-whisper` variant
 - **Setup wizard** on first start, every connection editable and **testable in the UI**
-- **Essential or complete:** start lean with library, missing books, calendar and downloads, and switch on listening, discover,
-  ratings, listening history, statistics and more users later under *Settings → Features* (data is kept when you turn something off)
+- **[Essential or complete](#-essential-or-complete):** start lean with library, missing books, calendar and downloads, and switch on
+  listening, discover, ratings, listening history, statistics and more users later under *Settings → Features* (data is kept when
+  you turn something off)
 - **Multiple users and roles:** create accounts, or **sign in with your Audiobookshelf account** and import its users. The player
   always plays as the signed-in user's own Audiobookshelf account; the app never sees an Audiobookshelf token
 - **API keys** per user (`X-Api-Key` header) for your own scripts and tools
@@ -238,7 +281,8 @@ Audiobookshelf account, so other clients keep working side by side.
 - **Invitation page** for new members: install the app, sign in, request books – with QR codes, valid for 30 days
 - **Settings** grouped by topic – account, notifications with your push devices, listening & player, app & offline,
   discover, appearance & language, Goodreads & API keys – with a sidebar on the desktop and a list with sub-pages on the phone
-- **English, German and French** interface (per user, follows your browser), light and dark design, installable as a **PWA** or as the Android app
+- **English, German and French** interface (per user, follows your browser), your choice of **date and time format**
+  (DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, 12 or 24 h), light and dark design, installable as a **PWA** or as the Android app
 - **Extensions:** add your own sources as plugins without forking ([details](#-extensions))
 - Automation is **off by default** – nothing is downloaded or moved until you switch it on
 
@@ -691,6 +735,12 @@ Bände, sucht sie auf Wunsch über Prowlarr, lädt mit SABnzbd oder qBittorrent,
 angespielt, Null-Lücken, Laufzeit gegen Audible mit Befund wie Sammelband oder andere Aufnahme, Bandnummer in den Tags, Sprache,
 Titel und Bandnummer in der gesprochenen Ansage, Sprecher) und legt ihn erst dann sauber in die Bibliothek.
 
+**Essential oder vollständig:** Der Setup-Wizard fragt zuerst, wie viel du willst. **Essential** bringt nur Bibliothek, Liste der
+fehlenden Bände, Erscheinungskalender, Meldungen und die Verwaltung mit Suche, Download und Ankunftsprüfung, also ein schlankes
+Sonarr für Hörbücher, ohne Player, weitere Benutzer und Entdecken. **Vollständig** schaltet alles ein, oder du wählst die Funktionen
+einzeln. Ändern lässt sich das jederzeit unter *Einstellungen → Funktionen*. Was du abschaltest, verschwindet für alle aus der
+Navigation, die gespeicherten Daten bleiben. Bilder dazu oben unter [Essential or complete](#-essential-or-complete).
+
 **Das kann ABW**
 - **Hören:** Weiterhören mit einem Tipp, «Als Nächstes» mit den weiteren Bänden der Serie und danach der nächsten Serie, To-Read-Liste
   je Benutzer mit voraussichtlichem Ende nach deinem Hörtempo. Player mit Kapitelleiste, Tempo je Buch, Zurückspulen nach einer
@@ -702,9 +752,13 @@ Titel und Bandnummer in der gesprochenen Ansage, Sprecher) und legt ihn erst dan
   3 Bände, Speicherrahmen 3–10 GB, nur WLAN oder auch mobil, Löschregeln, Anheften), Tab «Downloads», **Mitlesen** im E-Book
   Wort für Wort mit Spracherkennung im Gerät (whisper.cpp, nichts verlässt das Handy), Benachrichtigungen, Updates aus den
   GitHub-Releases
-- **Bibliothek:** jede Serie mit allen Bänden laut Audible, deutsche und englische Fassung auf einer Karte, andere Sprecher und
-  Hörspiele, Einzelbücher je Autor, Filter nach Sprache, Status, Genre, Tag und Wunsch, Autorenübersicht, Autoren zusammenführen,
-  Serien als «vom Autor beendet» markieren
+- **Bibliothek:** jede Serie mit allen Bänden laut Audible (Audible-Store je Bibliothek wählbar), deutsche, englische und
+  französische Fassung auf einer Karte, andere Sprecher und Hörspiele, Einzelbücher je Autor, Filter nach Sprache, Status, Genre,
+  Tag und Wunsch, Autorenübersicht, Autoren zusammenführen, Serien als «vom Autor beendet» markieren, **mehrere Bibliotheken je
+  Sprache** (Sicht je Benutzer wie in Audiobookshelf)
+- **Fehlend:** alle fehlenden Bände in einer Liste, gefiltert nach überwacht, andere Sprache, abgeschaltet oder alle und nach
+  Sprache, Suche direkt aus der Zeile. Bände, die Audible nicht führt, findet ABW bei Audiobook Guild, AudioSilo und (mit
+  Schlüssel) Hardcover
 - **Entdecken:** Vorschläge «Für dich» aus Gehörtem und Bewertungen, Serien deiner Autoren, Audible-Toplisten und freie Suche,
   Goodreads-Regal als Wunschliste
 - **Meldungen:** Serien, Autoren und Sprecher markieren, Meldungen in der App, als Browser-Push, in der Android-App, über ntfy oder
@@ -721,12 +775,15 @@ Titel und Bandnummer in der gesprochenen Ansage, Sprecher) und legt ihn erst dan
   gegen Audible mit Befund: Sammelband, andere Aufnahme, gekürzt oder unvollständig; Bandnummer in den Tags, Sprache, Titel und Band
   in der gesprochenen Ansage, Sprecher; Zweifelsfälle unter «Prüfen» mit allen Befunden), Sammelbände aufteilen, Ablage mit
   Audible-Match, bessere Fassungen ersetzen schlechtere, Papierkorb statt Löschen, E-Books, MP3 zu M4B, Kapitel von Audible,
-  nächtliche Prüfung auf Schäden, eigene Ordnerstruktur mit Vorschau, Metadaten in die Dateien schreiben, **Qualitäts-Upgrade**,
-  **Handimport** fremder Ordner mit derselben Prüfung, Mindest-Speicherplatz vor jedem Download
+  nächtliche Prüfung auf Schäden, eigene Ordnerstruktur mit Vorschau (auch wie Libation `Titel [ASIN]`), **Bestand neu ablegen**
+  nach dem Schema mit Rücknahme, **ASIN-Abgleich** mit Vorschlägen für besser passende Ausgaben, Metadaten in die Dateien
+  schreiben, **Qualitäts-Upgrade**, **Handimport** fremder Ordner mit derselben Prüfung, Mindest-Speicherplatz vor jedem Download,
+  auch Indexer, die nur Magnet-Links liefern
 - **Für Selbsthoster:** ein Docker-Image, SQLite, Setup-Wizard, alle Verbindungen in der Oberfläche einstell- und prüfbar,
   Anmeldung auch mit dem Audiobookshelf-Konto, API-Schlüssel je Benutzer, MCP-Server für KI-Assistenten (auf Wunsch auch mit
   Trefferwahl), Kennzahlen für Prometheus und Home Assistant, Einladungsseite mit QR-Codes, Oberfläche auf Deutsch, Englisch und Französisch,
-  hell und dunkel, als PWA oder Android-App, Erweiterungen für eigene Quellen. Die Automatik ist nach der Einrichtung aus.
+  Datums- und Uhrzeitformat wählbar, hell und dunkel, als PWA oder Android-App, Erweiterungen für eigene Quellen. Die Automatik
+  ist nach der Einrichtung aus.
 
 **Schnellstart** mit dem fertigen Image:
 
