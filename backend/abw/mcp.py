@@ -10,7 +10,7 @@ Trefferliste eines Bandes; die Quellen fragt der MCP-Server nie neu (API-Limits 
 import json
 from datetime import date, timedelta
 
-from . import __version__, activity, audible, db, library, metrics, notifications, scoring, search
+from . import __version__, activity, audible, config, db, library, metrics, notifications, scoring, search
 
 PROTOCOL = "2025-06-18"
 
@@ -37,11 +37,11 @@ TOOLS = {
     },
     "search_audible": {
         "description": "Im Audible-Katalog suchen (Titel, Autor, Serie). Liefert ASIN, Sprache und ob es schon im Bestand ist.",
-        "schema": {"type": "object", "properties": {"query": {"type": "string"}, "lang": {"type": "string", "enum": ["en", "de", "fr"], "default": "en"}}, "required": ["query"]},
+        "schema": {"type": "object", "properties": {"query": {"type": "string"}, "lang": {"type": "string", "enum": list(config.CONTENT_LANGS), "default": "en"}}, "required": ["query"]},
     },
     "add_wish": {
         "description": "Buch oder Serie aus dem Audible-Katalog (ASIN aus search_audible) zur Bibliothek hinzufügen; ABW sucht es dann mit Vorrang. Ändert Daten.",
-        "schema": {"type": "object", "properties": {"asin": {"type": "string"}, "lang": {"type": "string", "enum": ["en", "de", "fr"]},
+        "schema": {"type": "object", "properties": {"asin": {"type": "string"}, "lang": {"type": "string", "enum": list(config.CONTENT_LANGS)},
                                                    "kind": {"type": "string", "enum": ["book", "series"], "default": "book"}, "title": {"type": "string"}},
                    "required": ["asin", "lang"]},
         "write": "mcp_write",

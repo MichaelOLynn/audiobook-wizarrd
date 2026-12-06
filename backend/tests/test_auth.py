@@ -6,7 +6,7 @@ os.environ["ABW_NO_TASKS"] = "1"
 import pytest
 from fastapi.testclient import TestClient
 
-from abw import auth, db
+from abw import auth, config, db
 from abw.api import app
 
 
@@ -25,8 +25,8 @@ def client():
 
 def test_ohne_passwort_ist_abw_offen(client):
     assert client.get("/api/auth/state").json() == {"enabled": False, "authenticated": True, "user": None, "role": "admin", "id": 1, "langs": ["en", "de"],
-                                                 "features": {k: True for k in db.FEATURES}, "date_format": "auto", "time_format": "auto", "player_settings": None,
-                                                 "audible_sites": {"en": "audible.com", "de": "audible.de", "fr": "audible.fr"}}
+                                                 "content_langs": config.content_view(), "features": {k: True for k in db.FEATURES}, "date_format": "auto", "time_format": "auto", "player_settings": None,
+                                                 "audible_sites": {"en": "audible.com", "de": "audible.de", "fr": "audible.fr", "nl": "audible.de"}}
     assert client.get("/api/review/count").status_code == 200
 
 
@@ -51,7 +51,7 @@ def test_mit_passwort_gesperrt_bis_zur_anmeldung(client):
     assert client.get("/api/review/count").status_code == 401
     assert client.get("/api/cover/x").status_code == 401
     assert client.get("/api/settings").status_code == 401
-    assert client.get("/api/auth/state").json() == {"enabled": True, "authenticated": False, "user": None, "role": None, "id": None, "langs": ["en", "de"]}
+    assert client.get("/api/auth/state").json() == {"enabled": True, "authenticated": False, "user": None, "role": None, "id": None, "langs": ["en", "de"], "content_langs": config.content_view()}
     assert client.post("/api/auth/login", json={"user": "max", "password": "falsch falsch"}).status_code == 401
     assert client.post("/api/auth/login", json={"user": "Max", "password": "ein langes passwort"}).status_code == 200
     assert client.get("/api/review/count").status_code == 200

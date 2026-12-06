@@ -154,7 +154,7 @@ const KIND_HINT: Record<string, string> = {
   released: t('Der Erscheinungstag eines angekündigten Bandes ist da; ABW sucht ihn jetzt.'),
   available: t('Ein Buch ist in der Bibliothek angekommen.'),
   new_series: t('Ein markierter Autor hat eine neue Serie.'),
-  narrator: t('Ein markierter Sprecher liest ein neues Hörbuch (Audible.com und Audible.de, mit französischer Bibliothek auch Audible.fr; täglich geprüft).'),
+  narrator: t('Ein markierter Sprecher liest ein neues Hörbuch (Audible.com und Audible.de, mit Bibliothek in einer weiteren Sprache auch deren Store; täglich geprüft).'),
   epub: t('ABW hat ein E-Book neben ein Hörbuch gelegt.'),
   recommend: t('Ein anderer Benutzer empfiehlt dir eine Serie.'),
   rate: t('Nach dem Hören: Erinnerung, das Buch zu bewerten.'),

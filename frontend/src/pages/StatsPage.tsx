@@ -4,13 +4,13 @@ import { Link } from 'react-router-dom'
 import { ALL_LANGS, fmtNum, langName, useData, type Flag, type Lang } from '../api'
 import { Chip, ErrorBox, LangTag, Page, Section, STATUS } from '../ui'
 import { StarText } from '../Stars'
-import { locale, t } from '../i18n'
+import { locale, t, uiLang } from '../i18n'
 import { dateOrder } from '../dates'
 import { useFeature, useLangs } from '../session'
 
 interface Tot { books: number; hours: number; gb: number; finished: number; finished_hours: number; epub: number; series: number; missing: number; upcoming: number }
 interface Stats {
-  totals: { en: Tot; de: Tot; fr?: Tot }; series_total: number; singles: number; without_audible: number
+  totals: Record<Lang, Tot | undefined>; series_total: number; singles: number; without_audible: number
   status: { key: Flag; n: number }[]; added: { month: string; lang: string; n: number }[]; files: { single: number; multi: number }
   top_authors: { name: string; hours: number }[]; top_narrators: { name: string; hours: number }[]
   longest_series: { id: number; name: string; hours: number; editions?: number }[]
@@ -190,11 +190,11 @@ function RatingStats() {
   )
 }
 
-/** Farbe je Sprache in den Monatsbalken */
-const LANG_COLOR: Record<Lang, string> = { en: 'var(--accent)', de: 'var(--info)', fr: 'var(--search)' }
+/** Farbe je Sprache in den Monatsbalken, in der Reihenfolge der Sprachen */
+const COLORS = ['var(--accent)', 'var(--info)', 'var(--search)', 'var(--load)', 'var(--review)', 'var(--ok)']
+const langColor = (l: Lang) => COLORS[Math.max(0, ALL_LANGS.indexOf(l)) % COLORS.length]
 /** «12 englisch», «3 deutsch», «2 französisch» */
-const langCount = (l: Lang, n: number | string) =>
-  l === 'en' ? t('{{v0}} englisch', { v0: n }) : l === 'de' ? t('{{v0}} deutsch', { v0: n }) : t('{{v0}} französisch', { v0: n })
+const langCount = (l: Lang, n: number | string) => t('{{v0}} {{v1}}', { v0: n, v1: uiLang() === 'en' ? langName(l) : langName(l).toLowerCase() })
 
 export default function StatsPage() {
   const { data: s, error, reload } = useData<Stats>('/stats')
@@ -240,7 +240,7 @@ export default function StatsPage() {
                 <div key={p.m} className="flex h-full flex-1 flex-col justify-end gap-px" title={t('{{v0}}: {{v1}}', { v0: p.m, v1: langs.map(l => langCount(l, p.n[l])).join(', ') })}>
                   <span className="tabular mb-1 text-center text-[10px] text-faint">{p.total}</span>
                   {stack.map(l => (
-                    <span key={l} className={stack.find(x => p.n[x]) === l ? 'rounded-t-sm' : ''} style={{ height: `${(p.n[l] / maxMonth) * 82}%`, background: LANG_COLOR[l] }} />
+                    <span key={l} className={stack.find(x => p.n[x]) === l ? 'rounded-t-sm' : ''} style={{ height: `${(p.n[l] / maxMonth) * 82}%`, background: langColor(l) }} />
                   ))}
                 </div>
               ))}
@@ -248,7 +248,7 @@ export default function StatsPage() {
             <div className="mt-2 flex gap-1.5 text-[10px] text-faint">{perMonth.map(p => <span key={p.m} className="tabular flex-1 text-center">{dateOrder() === 'ymd' ? `${p.m.slice(2, 4)}-${p.m.slice(5)}` : `${p.m.slice(5)}/${p.m.slice(2, 4)}`}</span>)}</div>
             </div>
             <p className="mt-3 flex gap-4 text-xs text-muted">
-              {langs.map(l => <span key={l} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: LANG_COLOR[l] }} />{langName(l)}</span>)}
+              {langs.map(l => <span key={l} className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: langColor(l) }} />{langName(l)}</span>)}
             </p>
           </div>
         </Section>

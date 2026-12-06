@@ -4,7 +4,7 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from
 import {
   ArrowDownToLine, BarChart3, Bell, CalendarDays, Check, ClipboardCheck, Compass, BookDashed, Hammer, Headphones, History, LayoutDashboard, LibraryBig, ListChecks, LogOut, Moon,
   PenLine, Plug, Settings, Sparkles, Star, Sun, Tags, Trophy, UserRound, Users, Wrench, type LucideIcon, Languages } from 'lucide-react'
-import { api, clearCache, langHeaders, useData } from './api'
+import { api, clearCache, langHeaders, setContentLangs, useData } from './api'
 import ReviewPage from './pages/ReviewPage'
 import SeriesPage from './pages/SeriesPage'
 import SeriesDetailPage from './pages/SeriesDetailPage'
@@ -137,6 +137,7 @@ export default function App() {
   const check = () => fetch('/api/auth/state', { headers: langHeaders() }).then(async r => {
     if (r.status === 403) { setBlocked((await r.json()).detail ?? t('Kein Zugriff.')); return }
     const st = await r.json()
+    setContentLangs(st.content_langs)
     if (st.authenticated && st.role !== 'user') fetch('/api/setup', { headers: langHeaders() }).then(r => r.ok ? r.json() : null).then(setSetup).catch(() => setSetup(null))
     if (st.authenticated) setDateTimeFormat(st.date_format, st.time_format)
     if (st.authenticated) accountSettings(st.player_settings)

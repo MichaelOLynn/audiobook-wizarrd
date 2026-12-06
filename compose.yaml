@@ -23,10 +23,12 @@ services:
       ABS_LIBRARY_EN: ${ABS_LIBRARY_EN:-}
       ABS_LIBRARY_DE: ${ABS_LIBRARY_DE:-}
       ABS_LIBRARY_FR: ${ABS_LIBRARY_FR:-}
+      ABS_LIBRARY_NL: ${ABS_LIBRARY_NL:-}
       ABS_LIBRARIES_MORE: ${ABS_LIBRARIES_MORE:-}
       AUDIBLE_REGION_EN: ${AUDIBLE_REGION_EN:-}
       AUDIBLE_REGION_DE: ${AUDIBLE_REGION_DE:-}
       AUDIBLE_REGION_FR: ${AUDIBLE_REGION_FR:-}
+      AUDIBLE_REGION_NL: ${AUDIBLE_REGION_NL:-}
       # Quelle Usenet: Suche über Prowlarr, Download über SABnzbd
       PROWLARR_URL: ${PROWLARR_URL:-}
       PROWLARR_API_KEY_FILE: /run/secrets/prowlarr_api_key
@@ -54,6 +56,7 @@ services:
       LIBRARY_EN_ROOT: /library-root/${LIBRARY_EN_DIR:-audiobooks-en}
       LIBRARY_DE_ROOT: /library-root/${LIBRARY_DE_DIR:-audiobooks-de}
       LIBRARY_FR_ROOT: /library-root/${LIBRARY_FR_DIR:-audiobooks-fr}
+      LIBRARY_NL_ROOT: /library-root/${LIBRARY_NL_DIR:-audiobooks-nl}
       LIBRARY_TRASH: /library-root/${LIBRARY_TRASH_DIR:-.abw-trash}
       # Meldungen
       NTFY_URL: ${NTFY_URL:-}

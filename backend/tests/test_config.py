@@ -44,7 +44,7 @@ def test_pruefung_der_eingaben(client):
 def test_sprachen_folgen_den_bibliotheken(client):
     assert config.LANGS == ["en"] and client.get("/api/auth/state").json()["langs"] == ["en"]
     client.put("/api/config", json={"values": {"ABS_LIBRARY_DE": "lib-de"}})
-    assert config.LANGS == ["en", "de"] and config.ABS_LIBRARIES == {"en": "lib-en", "de": "lib-de", "fr": ""}
+    assert config.LANGS == ["en", "de"] and config.ABS_LIBRARIES == {"en": "lib-en", "de": "lib-de", "fr": "", "nl": ""}
     client.put("/api/config", json={"values": {"ABS_LIBRARY_FR": "lib-fr"}})
     assert config.LANGS == ["en", "de", "fr"] and config.ABS_LIBRARIES["fr"] == "lib-fr"
     assert config.LIBRARY_ROOT["fr"] == config.LIBRARY_FR_ROOT and config.MARKETPLACE["fr"] == "https://api.audible.fr"

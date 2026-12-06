@@ -1727,5 +1727,13 @@
  "Hellblau und Dunkelblau": "Bleu clair et bleu foncé",
  "Hellgrün und Dunkelgrün": "Vert clair et vert foncé",
  "Flieder und Violett": "Lilas et violet",
- "{{v0}} von {{v1}} verschoben": "{{v0}} sur {{v1}} déplacés"
+ "{{v0}} von {{v1}} verschoben": "{{v0}} sur {{v1}} déplacés",
+ "Audible-Store der Bibliothek {{v0}}": "Boutique Audible de la bibliothèque ({{v0}})",
+ "Bibliothek {{v0}}": "Bibliothèque ({{v0}})",
+ "Ein markierter Sprecher liest ein neues Hörbuch (Audible.com und Audible.de, mit Bibliothek in einer weiteren Sprache auch deren Store; täglich geprüft).": "Un narrateur suivi lit un nouveau livre audio (Audible.com et Audible.de, et la boutique de toute autre langue dotée d'une bibliothèque ; vérifiés quotidiennement).",
+ "Hat irgendein Benutzer ein Buch fertig gehört, kommen alle Serien dieses Autors in allen Sprachen mit Bibliothek in die Bibliothek und werden gesucht. Ohne gekürzte Fassungen; entfernte Serien bleiben weg.": "Dès qu'un utilisateur a fini d'écouter un livre, toutes les séries de cet auteur dans chaque langue dotée d'une bibliothèque sont ajoutées à la bibliothèque et recherchées. Sans les éditions abrégées ; les séries retirées restent exclues.",
+ "Ordner der Bibliothek {{v0}}": "Dossier de la bibliothèque ({{v0}})",
+ "Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine pro Sprache. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.": "Choisissez les bibliothèques de livres audio d'Audiobookshelf, une par langue. Laissez sur « aucune » une langue que vous n'avez pas. ABW n'a besoin des dossiers que s'il doit classer lui-même les livres.",
+ "{{v0}} {{v1}}": "{{v0}} en {{v1}}",
+ "Niederländisch": "Néerlandais"
 }

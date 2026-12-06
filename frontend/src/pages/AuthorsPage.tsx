@@ -9,9 +9,12 @@ import { useAdmin, useLangs } from '../session'
 import { DuplicateAuthors } from '../AuthorMerge'
 
 export interface AuthorTile {
-  key: string; name: string; en: number; de: number; fr?: number; hours: number; series_count: number; more_series: number
+  key: string; name: string; hours: number; series_count: number; more_series: number
   series: { id: number; name: string; cover: string | null; owned: number }[]
 }
+
+/** Bücher im Bestand in einer Sprache; die API liefert je Sprache ein Feld («en», «de», …) */
+const count = (a: AuthorTile, lang: string): number => Number((a as unknown as Record<string, unknown>)[lang] ?? 0)
 
 export default function AuthorsPage() {
   const { data, error, loading, reload } = useData<AuthorTile[]>('/authors')
@@ -23,7 +26,7 @@ export default function AuthorsPage() {
   // «both»: Bücher in mindestens zwei Sprachen (fr fehlt bei älteren Servern)
   const list = useMemo(() => (data ?? []).filter(a =>
     a.name.toLowerCase().includes(q.trim().toLowerCase()) &&
-    (only === 'all' || (only === 'both' ? ALL_LANGS.filter(l => (a[l] ?? 0) > 0).length > 1 : a.more_series > 0))), [data, q, only])
+    (only === 'all' || (only === 'both' ? ALL_LANGS.filter(l => count(a, l) > 0).length > 1 : a.more_series > 0))), [data, q, only])
   // Erste Kacheln vom letzten Mal, bis die Autoren geladen sind
   const head = useHead('authors', data)
   const shownList = data ? list : !q.trim() && only === 'all' ? head ?? [] : []
@@ -66,7 +69,7 @@ export default function AuthorsPage() {
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <h2 className="truncate text-base font-semibold group-hover:text-accent">{a.name}</h2>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-                        {langs.map(l => <span key={l} className="inline-flex items-center gap-1.5"><LangTag lang={l} /><span className="tabular">{a[l] ?? 0}</span></span>)}
+                        {langs.map(l => <span key={l} className="inline-flex items-center gap-1.5"><LangTag lang={l} /><span className="tabular">{count(a, l)}</span></span>)}
                         <span className="tabular" title={t('Laufzeit im Bestand; Serien mit mehreren Fassungen zählen mit deren mittlerer Laufzeit')}>{a.hours} h</span>
                       </div>
                       <p className="mt-auto text-xs text-muted">

@@ -582,7 +582,7 @@ def auth_state(request: Request):
     if u and u["role"] == "admin" and request.headers.get("x-abw-lang"):
         notify.remember_lang(i18n.pick(request.headers.get("x-abw-lang")), i18n.pick_order(request.headers.get("x-abw-date")))
     return {"enabled": on, "authenticated": bool(u), "user": u["name"] if u else None, "role": u["role"] if u else None,
-            "id": u["id"] if u else None, "langs": config.LANGS,
+            "id": u["id"] if u else None, "langs": config.LANGS, "content_langs": config.content_view(),
             **({**_display(u["id"]), "features": db.features(), "player_settings": _player_settings(u["id"]), "audible_sites": config.AUDIBLE_SITE} if u else {})}
 
 
@@ -1116,7 +1116,7 @@ def _config_view() -> dict:
         # Zugangsdaten verlassen den Server nie, die Oberfläche sieht nur, ob einer gesetzt ist
         item.update({"value": "", "set": bool(value)} if f.kind == "secret" else {"value": value})
         out[name] = item
-    return {"fields": out, "langs": config.LANGS, "speech": verify.speech_available(), "plugins": plugins.errors,
+    return {"fields": out, "langs": config.LANGS, "content_langs": config.content_view(), "speech": verify.speech_available(), "plugins": plugins.errors,
             "sources": search.sources_view()}
 
 
@@ -1831,7 +1831,7 @@ def authors(user_id: int | None = None) -> list[dict]:
         if b["id"] in hide_b:
             continue
         name = abs_mod.primary_author(b["author"])
-        a = out.setdefault(db.norm(name), {"key": db.norm(name), "name": name, "en": 0, "de": 0, "fr": 0, "minutes": 0, "series": []})
+        a = out.setdefault(db.norm(name), {"key": db.norm(name), "name": name, **dict.fromkeys(config.CONTENT_LANGS, 0), "minutes": 0, "series": []})
         a[b["lang"]] += 1
         a["minutes"] += (b["runtime_min"] or 0) / weight.get(b["series_id"], 1)
     # Autoren hinzugefügter Bücher und Serien ohne Bestand gehören auch dazu (Fehler 20.11.: Biges Jonasson fehlte)
@@ -1839,10 +1839,10 @@ def authors(user_id: int | None = None) -> list[dict]:
         if r["id"] in hide_b:
             continue
         name = abs_mod.primary_author(r["author"])
-        out.setdefault(db.norm(name), {"key": db.norm(name), "name": name, "en": 0, "de": 0, "fr": 0, "minutes": 0, "series": []})
+        out.setdefault(db.norm(name), {"key": db.norm(name), "name": name, **dict.fromkeys(config.CONTENT_LANGS, 0), "minutes": 0, "series": []})
     for s in data.values():
         if s["author"] and db.norm(s["author"]) not in out:
-            out[db.norm(s["author"])] = {"key": db.norm(s["author"]), "name": s["author"], "en": 0, "de": 0, "fr": 0, "minutes": 0, "series": []}
+            out[db.norm(s["author"])] = {"key": db.norm(s["author"]), "name": s["author"], **dict.fromkeys(config.CONTENT_LANGS, 0), "minutes": 0, "series": []}
         a = out.get(db.norm(s["author"]))
         if a:
             a["series"].append({"id": s["id"], "name": s["name"], "cover": s["cover"], "owned": s["owned"], "primary": s["primary"]})

@@ -199,7 +199,8 @@ final class Whisper {
         long h = open(c, m);
         if (h == 0) throw new IllegalStateException(L.t("Das Modell lässt sich nicht öffnen", "The model cannot be opened", "Le modèle ne peut pas être ouvert"));
         int threads = Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() - 2));
-        byte[] raw = nativeTranscribe(h, pcm, "de".equals(lang) || "fr".equals(lang) ? lang : "en", threads);
+        // Sprache des Buchs (Kürzel wie «de», «nl»); unbekannt: Englisch
+        byte[] raw = nativeTranscribe(h, pcm, lang != null && lang.matches("[a-z]{2}") ? lang : "en", threads);
         if (raw == null) return null;
         return parse(new String(raw, StandardCharsets.UTF_8));
     }

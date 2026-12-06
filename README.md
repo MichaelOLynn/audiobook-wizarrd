@@ -162,13 +162,13 @@ Audiobookshelf account, so other clients keep working side by side.
   [Audiobook Guild](https://www.audiobookguild.com/), AudioSilo and (with a free API key) [Hardcover](https://hardcover.app/)
   once a week per series and adds those volumes as missing or announced; Hardcover also knows e-books and announces volumes early
 - **Status at a glance:** complete, incomplete, new book coming, actively searching, downloading, in review
-- **English, German and French editions on one card**, plus alternative recordings (full cast, dramatized, other narrators) as their own rows
+- **English, German, French and Dutch editions on one card**, plus alternative recordings (full cast, dramatized, other narrators) as their own rows
 - **Standalone books** grouped per author, **omnibus editions** recognised and not counted as missing volumes
 - **Filters** by language, status, genre, tag and who requested it; **sort** by name, recently added, missing volumes, next release,
   length – tucked behind one floating filter button, only the search stays at the top. The first cards from last time appear instantly
 - **Series page:** every volume with your rating, listened state, EPUB, a manual or automatic search button and per-series automation;
   tap a cover to play that volume in the player
-- **Authors:** all authors with books in English, German or French, and how many more series Audible has from them; **merge authors**
+- **Authors:** all authors with books in any of your languages, and how many more series Audible has from them; **merge authors**
   Audible lists under several spellings (with suggestions)
 - **Ended series:** mark a series as ended by the author – it shows as such and Audible is only checked monthly; a new volume lifts the mark
 - **Several libraries per language:** add more Audiobookshelf libraries (split by genre, or a small one for family members), each
@@ -415,8 +415,8 @@ Open **`http://<your-server>:8790`** and follow the setup wizard:
 1. **Scope** – *Essential* (library, missing books, calendar, downloads), *Complete*, or pick features one by one
 2. **Account** – create an admin (or skip: then ABW is only reachable from your home network; headless setup below)
 3. **Audiobookshelf** – address and API key: test and save *(required)*
-4. **Libraries** – pick your English, German and/or French library from the list (no IDs to look up), plus their folders
-   as ABW sees them (default `/library-root/audiobooks-en`, `-de` and `-fr`, only asked for languages you picked)
+4. **Libraries** – pick your English, German, French and/or Dutch library from the list (no IDs to look up), plus their folders
+   as ABW sees them (default `/library-root/audiobooks-en`, `-de`, `-fr` and `-nl`, only asked for languages you picked)
    *(required)*. More libraries of the same languages can be added here too, each with its own folder and, if you
    like, its own trash folder (by default a library on another drive gets `.abw-trash` inside it)
 5. **Folder structure** – how new books are filed (see below)
@@ -483,7 +483,7 @@ There are two layers:
 | Variable | Mounted at | What it is |
 |---|---|---|
 | `ABW_DATA` | `/data` | Database, keys, caches. **Back this up.** |
-| `MUSIC_ROOT_HOST` | `/library-root` | Folder containing your library folders (`LIBRARY_EN_DIR`, `LIBRARY_DE_DIR`, `LIBRARY_FR_DIR`) and the trash |
+| `MUSIC_ROOT_HOST` | `/library-root` | Folder containing your library folders (`LIBRARY_EN_DIR`, `LIBRARY_DE_DIR`, `LIBRARY_FR_DIR`, `LIBRARY_NL_DIR`) and the trash |
 | `USENET_COMPLETE_HOST` | `/usenet-complete` | SABnzbd's finished folder for ABW's category |
 | `TORRENT_COMPLETE_HOST` | `/torrent-complete` | qBittorrent's save folder for ABW (`QBIT_SAVE_ROOT` is the same folder as qBittorrent sees it) |
 | `WHISPER_MODELS_HOST` | `/models/whisper` | Optional cache for the speech model |
@@ -493,7 +493,7 @@ There are two layers:
 finished torrents running; ABW then leaves the torrent and its folder to your download client (or a tool like Cleanuparr) and only
 tidies the folder up once the torrent is gone. *Use hard links instead of copies* files a book without taking extra space. Hard
 links only work within one file system **and one mount**: mount a common parent folder (e.g. `/mnt/user/data:/media`) and point
-the library folders and the torrent folder (`LIBRARY_EN_ROOT`, `LIBRARY_DE_ROOT`, `LIBRARY_FR_ROOT`, `TORRENT_COMPLETE_ROOT`) at folders inside it,
+the library folders and the torrent folder (`LIBRARY_EN_ROOT`, `LIBRARY_DE_ROOT`, `LIBRARY_FR_ROOT`, `LIBRARY_NL_ROOT`, `TORRENT_COMPLETE_ROOT`) at folders inside it,
 as with Sonarr. With separate mounts ABW copies instead. Both are also available as `ABW_TORRENT_SEED=1` and `ABW_IMPORT_HARDLINK=1`.
 
 ABW runs as `ABW_UID:ABW_GID` (Compose, default `1000:1000`) or as `PUID:PGID` (prebuilt image, e.g. `99:100` on Unraid) – make sure that user may read the download folders and write to the library. With `PUID`, ABW takes ownership of `/data` on start; other folders are never changed.
@@ -636,9 +636,11 @@ manual import recognises the `[ASIN]` in folder names.
 <details>
 <summary><b>Which languages and Audible regions are supported?</b></summary>
 
-English (audible.com), German (audible.de) and French (audible.fr) libraries – one Audiobookshelf library per language, each optional.
-French editions are paired with their English originals the same way German ones are.
-The interface is available in English, German and French. More regions are possible; open an issue if you need one.
+English (audible.com), German (audible.de), French (audible.fr) and Dutch libraries – one Audiobookshelf library per language, each optional.
+Audible has no Dutch store; Dutch audiobooks are in the audible.de catalogue (the default) and partly in audible.com's, so pick the store
+your Audiobookshelf match uses. French and Dutch editions are paired with their English originals the same way German ones are.
+The interface is available in English, German and French. Every audiobook language is one entry in `backend/abw/langs.py`;
+open an issue if you need another one.
 </details>
 
 <details>
@@ -752,8 +754,8 @@ Navigation, die gespeicherten Daten bleiben. Bilder dazu oben unter [Essential o
   3 Bände, Speicherrahmen 3–10 GB, nur WLAN oder auch mobil, Löschregeln, Anheften), Tab «Downloads», **Mitlesen** im E-Book
   Wort für Wort mit Spracherkennung im Gerät (whisper.cpp, nichts verlässt das Handy), Benachrichtigungen, Updates aus den
   GitHub-Releases
-- **Bibliothek:** jede Serie mit allen Bänden laut Audible (Audible-Store je Bibliothek wählbar), deutsche, englische und
-  französische Fassung auf einer Karte, andere Sprecher und Hörspiele, Einzelbücher je Autor, Filter nach Sprache, Status, Genre,
+- **Bibliothek:** jede Serie mit allen Bänden laut Audible (Audible-Store je Bibliothek wählbar), deutsche, englische,
+  französische und niederländische Fassung auf einer Karte, andere Sprecher und Hörspiele, Einzelbücher je Autor, Filter nach Sprache, Status, Genre,
   Tag und Wunsch, Autorenübersicht, Autoren zusammenführen, Serien als «vom Autor beendet» markieren, **mehrere Bibliotheken je
   Sprache** (Sicht je Benutzer wie in Audiobookshelf)
 - **Fehlend:** alle fehlenden Bände in einer Liste, gefiltert nach überwacht, andere Sprache, abgeschaltet oder alle und nach

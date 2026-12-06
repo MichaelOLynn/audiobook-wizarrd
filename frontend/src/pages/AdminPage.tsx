@@ -60,7 +60,7 @@ const GROUPS: Group[] = [
       ] },
   ] },
   { n: 5, title: t('Bibliothek erweitern'), hint: t('neue Serien und Wünsche aufnehmen'), tiles: [
-    { task: 'author_series', title: t('Serien gehörter Autoren aufnehmen'), sw: 'auto_author_series', hint: t('Hat irgendein Benutzer ein Buch fertig gehört, kommen alle Serien dieses Autors in allen Sprachen mit Bibliothek (Englisch, Deutsch, Französisch) in die Bibliothek und werden gesucht. Ohne gekürzte Fassungen; entfernte Serien bleiben weg.') },
+    { task: 'author_series', title: t('Serien gehörter Autoren aufnehmen'), sw: 'auto_author_series', hint: t('Hat irgendein Benutzer ein Buch fertig gehört, kommen alle Serien dieses Autors in allen Sprachen mit Bibliothek in die Bibliothek und werden gesucht. Ohne gekürzte Fassungen; entfernte Serien bleiben weg.') },
     { task: 'wishlist', title: t('Wunschliste abgleichen'), hint: t('Liest die verknüpften Goodreads-Regale, sucht die Bücher bei Audible und nimmt Treffer als fehlend auf; die Suche läuft dann mit Vorrang.') },
   ] },
   { n: 6, title: t('Meldungen'), hint: t('Glocke, Push, ntfy und Webhook'), tiles: [

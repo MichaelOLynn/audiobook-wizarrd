@@ -968,5 +968,20 @@
  "Termin offen": "date à confirmer",
  "Ein Sammelumzug läuft schon": "Un déplacement groupé est déjà en cours",
  "{0} Buchordner werden verschoben": "Déplacement de {0} dossiers de livres",
- "Sammelumzug abgebrochen: {0}": "Déplacement groupé interrompu : {0}"
+ "Sammelumzug abgebrochen: {0}": "Déplacement groupé interrompu : {0}",
+ "Als {0} gekennzeichnet": "Indiqué comme {0}",
+ "Die {0}e und die englische Ausgabe heissen gleich, und das EPUB nennt keine Sprache": "L'édition en {0} et l'édition anglaise portent le même titre, et l'EPUB n'indique aucune langue",
+ "Englische Angaben im Namen ({0}) und nicht als {1} gekennzeichnet": "Termes anglais dans le nom ({0}) et pas indiqué comme {1}",
+ "Originaltitel «{0}» steht im {1}en Namen": "Le titre original « {0} » figure dans le nom en {1}",
+ "Titel wie in der englischen Fassung und nicht als {0} gekennzeichnet": "Même titre que l'édition anglaise et pas indiqué comme {0}",
+ "{0} in {1} statt {2} Teile geteilt, Gesamtlaufzeit passt {3}": "{0}, découpé en {1} parties au lieu de {2}, la durée totale correspond {3}",
+ "{0}e Ausgabe, gesucht ist die {1}e": "Édition en {0}, l'édition en {1} est recherchée",
+ "{0}e Ausgabe, gesucht ist {1}": "Édition en {0}, {1} recherché",
+ "{0}e Wörter im Namen ({1}), gesucht ist Englisch": "Mots en {0} dans le nom ({1}), l'anglais est recherché",
+ "deutsch": "allemand",
+ "englisch": "anglais",
+ "französisch": "français",
+ "Niederländisch": "Néerlandais",
+ "niederländisch": "néerlandais",
+ "Bibliothek Niederländisch": "Bibliothèque néerlandaise"
 }

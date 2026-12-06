@@ -3,19 +3,13 @@ import re
 import unicodedata
 from functools import lru_cache
 
+from . import langs
+
 STOP = frozenset("the a an of and in to for at on der die das des dem den ein eine und von zu im am book band volume vol teil "
                  "le la les un une du et au aux tome livre".split())
-# «ungekrzt»: Umlaut beim Hochladen verloren. «Sammelpack», «Folge»: nur in deutschen Releases üblich
-GERMAN = frozenset("german deutsch ger hoerbuch horbuch ungekurzt gekurzt ungekuerzt gekuerzt ungekrzt gekrzt sammelpack sammelband sammelbox "
-                   "gesamtausgabe komplettausgabe komplettpaket gesamtpaket folge folgen".split())
-# Kleine deutsche Wörter im Releasenamen: «Beren und Lúthien» ist die deutsche Ausgabe von «Beren and Lúthien».
-# Ohne «die», «den», «des», «von»: kommen in englischen Titeln und Namen vor
-GERMAN_SMALL = frozenset("und das dem der eine vom zum zur".split())
-ENGLISH = frozenset("book books unabridged abridged narrated adventure novel".split())  # in deutschen Releases: Band, Teil, Folge, ungekürzt
-# Französische Releases: «FRENCH», «VF» (version française), «Livre audio» (siehe french_marked()), Szene-Kürzel «-FR-»
-FRENCH = frozenset("french francais vf vff audiolivre livreaudio".split())
-# Kleine französische Wörter im Releasenamen einer englischen Ausgabe; ohne «le», «la», «de», «du»: Namen wie «Le Guin»
-FRENCH_SMALL = frozenset("les aux une dans pour avec".split())
+# Englische Angaben im Releasenamen einer Übersetzung (dort hiesse es Band, Teil, Folge, ungekürzt). Kennzeichen der
+# übrigen Sprachen stehen in langs.py
+ENGLISH = frozenset("book books unabridged abridged narrated adventure novel".split())
 FOREIGN = {"svensk": "Schwedisch", "se": "Schwedisch", "espanol": "Spanisch", "spanish": "Spanisch", "es": "Spanisch",
            "french": "Französisch", "francais": "Französisch", "fr": "Französisch", "italian": "Italienisch",
            "italiano": "Italienisch", "dutch": "Niederländisch", "nl": "Niederländisch", "polish": "Polnisch",
@@ -87,10 +81,12 @@ def words(text: str | None) -> list[str]:
     return list(_words(text))
 
 
-def french_marked(name: str, have: set[str]) -> bool:
-    """Releasename als französisch gekennzeichnet: «FRENCH», «VF», «Livre audio» oder Szene-Kürzel «-FR-» (gross geschrieben,
-    damit «fr» als Wortteil nicht zählt)."""
-    return bool(FRENCH & have) or "livre audio" in plain(name) or bool(re.search(r"[-.\[(]FR[-.\])]", name or ""))
+def marked(lang: str, name: str, have: set[str]) -> bool:
+    """Releasename als Sprache «lang» gekennzeichnet: Wörter («German», «VF»), Wortfolgen («Livre audio») oder Szene-Kürzel
+    («-DE-», gross geschrieben, damit «de» als spanisches oder französisches Wort nicht zählt). Siehe langs.py."""
+    x = langs.BY_CODE.get(lang)
+    return bool(x) and (bool(x.words & have) or any(p in plain(name) for p in x.phrases)
+                        or bool(x.tag and re.search(rf"[-.\[(]{x.tag}[-.\])]", name or "")))
 
 
 @lru_cache(maxsize=1 << 14)
@@ -320,39 +316,34 @@ def score(book: dict, release: dict, siblings: list[str] = ()) -> dict:
     elif title_is_series and not number_ok and want not in (None, "1"):
         add(-15, "Titel gleich Serienname, Bandnummer nicht erkennbar")
 
-    # "DE" zählt nur als Szene-Kürzel ("-AUDiOBOOK-DE-2024"), nicht als spanisches oder französisches Wort
-    german = bool(GERMAN & have) or release.get("language") == "de" or bool(re.search(r"[-.\[(]DE[-.\])]", name))
-    french = french_marked(name, have) or release.get("language") == "fr"
+    # Gekennzeichnete Sprachen des Treffers. Englisch ist der Normalfall und hat kein Kennzeichen; nennt die Quelle Englisch,
+    # zieht das weiter unten ab
+    tagged = [x for x in langs.LANGS if x.code != "en" and (marked(x.code, name, have) or release.get("language") == x.code)]
     joined = " ".join(sorted(have))
+    me = langs.BY_CODE.get(book["lang"])
     # die gesuchte Sprache ist keine «andere Sprache» (französische Bücher: «French», «FR» im Namen)
-    own = {"fr": "Französisch"}.get(book["lang"])
+    own = me.name if me else None
     foreign = next((v for k, v in FOREIGN.items() if v != own and k not in full and (k in have or (len(k) >= 6 and k in joined))), None)
+    other_lang = next((x for x in tagged if x is not me), None)
     if foreign:
         add(-60, f"Andere Sprache: {foreign}")
-    elif book["lang"] == "en" and german:
-        add(-40, "Deutsche Ausgabe, gesucht ist Englisch")
-    elif book["lang"] == "en" and french:
-        add(-40, "Französische Ausgabe, gesucht ist Englisch")
-    elif book["lang"] == "en" and (de_small := sorted(GERMAN_SMALL & have - set(words(" ".join(str(book.get(k) or "") for k in ("title", "series", "author")))))):
-        add(-40, f"Deutsche Wörter im Namen ({', '.join(de_small)}), gesucht ist Englisch")
-    elif book["lang"] == "de" and german:
-        add(10, "Als deutsch gekennzeichnet")
-    elif book["lang"] == "de" and book.get("same_title_other_lang"):
-        add(-30, "Titel wie in der englischen Fassung und nicht als deutsch gekennzeichnet")
-    elif book["lang"] == "de" and (eng := sorted(ENGLISH & have - set(words(book["title"] + " " + (book.get("series") or ""))))):
+    elif not me:
+        pass
+    elif other_lang:
+        add(-40, f"{other_lang.name}e Ausgabe, gesucht ist {me.name}")
+    elif me.code == "en":
+        context = set(words(" ".join(str(book.get(k) or "") for k in ("title", "series", "author"))))
+        small = next(((x, hits) for x in langs.LANGS if (hits := sorted(x.small & have - context))), None)
+        if small:
+            add(-40, f"{small[0].name}e Wörter im Namen ({', '.join(small[1])}), gesucht ist Englisch")
+    elif me in tagged:
+        add(10, f"Als {me.adj} gekennzeichnet")
+    elif book.get("same_title_other_lang"):
+        add(-30, f"Titel wie in der englischen Fassung und nicht als {me.adj} gekennzeichnet")
+    elif eng := sorted(ENGLISH & have - set(words(book["title"] + " " + (book.get("series") or "")))):
         # «Syl: Diffusion, Book 3 - Lunadea [M4B]» für die deutsche Ausgabe: die Serien beider Sprachen sind nicht immer verknüpft
-        add(-30, f"Englische Angaben im Namen ({', '.join(eng)}) und nicht als deutsch gekennzeichnet")
-    elif book["lang"] == "de":
-        add(-5, "Sprache nicht gekennzeichnet")
-    elif book["lang"] == "fr" and german:
-        add(-40, "Deutsche Ausgabe, gesucht ist Französisch")
-    elif book["lang"] == "fr" and french:
-        add(10, "Als französisch gekennzeichnet")
-    elif book["lang"] == "fr" and book.get("same_title_other_lang"):
-        add(-30, "Titel wie in der englischen Fassung und nicht als französisch gekennzeichnet")
-    elif book["lang"] == "fr" and (eng := sorted(ENGLISH & have - set(words(book["title"] + " " + (book.get("series") or ""))))):
-        add(-30, f"Englische Angaben im Namen ({', '.join(eng)}) und nicht als französisch gekennzeichnet")
-    elif book["lang"] == "fr":
+        add(-30, f"Englische Angaben im Namen ({', '.join(eng)}) und nicht als {me.adj} gekennzeichnet")
+    else:
         add(-5, "Sprache nicht gekennzeichnet")
 
     p = plain(name)

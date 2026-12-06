@@ -968,5 +968,20 @@
  "Termin offen": "date to be announced",
  "Ein Sammelumzug läuft schon": "A batch move is already running",
  "{0} Buchordner werden verschoben": "Moving {0} book folders",
- "Sammelumzug abgebrochen: {0}": "Batch move stopped: {0}"
+ "Sammelumzug abgebrochen: {0}": "Batch move stopped: {0}",
+ "Als {0} gekennzeichnet": "Marked as {0}",
+ "Die {0}e und die englische Ausgabe heissen gleich, und das EPUB nennt keine Sprache": "The {0} and English editions have the same title, and the EPUB names no language",
+ "Englische Angaben im Namen ({0}) und nicht als {1} gekennzeichnet": "English terms in the name ({0}) and not marked as {1}",
+ "Originaltitel «{0}» steht im {1}en Namen": "Original title “{0}” appears in the {1} name",
+ "Titel wie in der englischen Fassung und nicht als {0} gekennzeichnet": "Same title as the English edition and not marked as {0}",
+ "{0} in {1} statt {2} Teile geteilt, Gesamtlaufzeit passt {3}": "{0}, split into {1} instead of {2} parts, total runtime matches {3}",
+ "{0}e Ausgabe, gesucht ist die {1}e": "{0} edition, the {1} one is wanted",
+ "{0}e Ausgabe, gesucht ist {1}": "{0} edition, {1} wanted",
+ "{0}e Wörter im Namen ({1}), gesucht ist Englisch": "{0} words in the name ({1}), English is wanted",
+ "deutsch": "German",
+ "englisch": "English",
+ "französisch": "French",
+ "Niederländisch": "Dutch",
+ "niederländisch": "Dutch",
+ "Bibliothek Niederländisch": "Dutch library"
 }

@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 import httpx
 
 from . import abs as abs_mod
-from . import config, db
+from . import config, db, langs
 
 GROUPS = "product_attrs,contributors,series,media,rating"
 _http = httpx.Client(timeout=30, headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) abw"})
@@ -400,7 +400,7 @@ def sync_authors(progress=lambda msg: None, max_age_days: float = 7) -> str:
 def _loose(title: str | None) -> str:
     """Vergleichsschlüssel ohne Zusätze wie «[German Edition]», «(édition française)» oder «-Serie»."""
     import re
-    t = re.sub(r"[\[(][^\])]*(edition|ausgabe|édition)[^\])]*[\])]", " ", (title or "").lower())
+    t = re.sub(r"[\[(][^\])]*(edition|ausgabe|édition|editie)[^\])]*[\])]", " ", (title or "").lower())
     return db.norm(re.sub(r"-(serie|reihe|série)\b", " ", t))
 
 
@@ -488,7 +488,8 @@ def auto_link() -> int:
 
 def _others(lang: str) -> list[str]:
     """Sprachen, in denen auto_link() die zweite Fassung einer Serie in «lang» sucht."""
-    return ["de"] + (["fr"] if "fr" in config.LANGS else []) if lang == "en" else ["en"]
+    # Deutsch immer (auch ohne Bibliothek: Vorschläge «gleicher Titel deutsch»), weitere Übersetzungen nur mit eigener Bibliothek
+    return [x for x in config.CONTENT_LANGS if x != "en" and (x == "de" or x in config.LANGS)] if lang == "en" else ["en"]
 
 
 # ---------- Sprachpaare zum Bestätigen ----------
@@ -520,11 +521,11 @@ def pair_score(de: dict, en: dict) -> tuple[int, list[str]]:
     Punkte 0 bis 100 und die Gründe dafür. Übersetzungen sind meist etwas länger als das Original (Verhältnis 0,85 bis
     1,5); geteilte Bände passen nur gesamt."""
     score, why = 0, []
-    german = de["e"]["lang"] == "de"
+    adj = langs.get(de["e"]["lang"]).adj if de["e"]["lang"] in langs.BY_CODE else de["e"]["lang"]
     hint = re.search(r"\[([^\]]+)\]", de["e"]["name"])
     if hint and not re.search(r"edition|édition", hint.group(1).lower()) and _loose(hint.group(1)) == _loose(en["e"]["name"]):
         score += 60
-        why.append(f"Originaltitel «{hint.group(1)}» steht im {'deutschen' if german else 'französischen'} Namen")
+        why.append(f"Originaltitel «{hint.group(1)}» steht im {adj}en Namen")
     common = sorted(set(de["rt"]) & set(en["rt"]))
     ok = [s for s in common if 0.85 <= de["rt"][s] / en["rt"][s] <= 1.5]
     total_ok = bool(de["total"] and en["total"] and 0.85 <= de["total"] / en["total"] <= 1.5)
@@ -532,7 +533,7 @@ def pair_score(de: dict, en: dict) -> tuple[int, list[str]]:
     split = en["count"] >= 2 and de["count"] >= 1.3 * en["count"]
     if split and total_ok and len(ok) < 0.5 * len(common):
         score += 55  # Übersetzung in mehr Teile geteilt: Bände passen einzeln nicht, zusammen schon
-        why.append(f"{'deutsch' if german else 'französisch'} in {de['count']} statt {en['count']} Teile geteilt, Gesamtlaufzeit passt {hours}")
+        why.append(f"{adj} in {de['count']} statt {en['count']} Teile geteilt, Gesamtlaufzeit passt {hours}")
     elif len(common) >= 2:
         # Anteil gleich langer Bände, gewichtet mit der Abdeckung der deutschen Fassung (Übersetzungen hinken oft hinterher)
         score += round(70 * len(ok) / len(common) * min(1, len(common) / de["count"]))

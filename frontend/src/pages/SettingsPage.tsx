@@ -9,7 +9,7 @@ import { Button, ErrorBox, Page, Section, ask, prompt } from '../ui'
 import { ApiKeys } from '../ApiKeys'
 import { InvitesPanel } from '../Invite'
 import { PushPanel } from '../Push'
-import { GROUPS, GroupForm, type CfgView } from '../Connections'
+import { GROUPS, GroupForm, groupFields, type CfgView } from '../Connections'
 import { setUiLang, t, UI_LANGS, uiLang } from '../i18n'
 import { setDateTimeFormat, type DateFormat, type TimeFormat } from '../dates'
 import { DateFormatPicker } from '../DateFormatPicker'
@@ -395,7 +395,7 @@ function ConnectionsSection({ onChange }: { onChange: () => void }) {
   const [open, setOpen] = useState<string | null>(null)
   if (!cfg.data) return cfg.error ? <div className="mt-8"><ErrorBox message={cfg.error} onRetry={cfg.reload} /></div> : null
   const c = cfg.data
-  const filled = (g: typeof GROUPS[number]) => g.fields.some(f => c.fields[f.name]?.source !== 'default' && (c.fields[f.name]?.value || c.fields[f.name]?.set))
+  const filled = (g: typeof GROUPS[number]) => groupFields(g).some(f => c.fields[f.name]?.source !== 'default' && (c.fields[f.name]?.value || c.fields[f.name]?.set))
   return (
     <Section title={t('Verbindungen')} hint={t('Gespeicherte Werte gehen vor der Datei .env')}>
       <div className="space-y-3">

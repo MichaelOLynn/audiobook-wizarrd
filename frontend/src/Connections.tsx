@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { CheckCircle2, CircleAlert, Loader2, Plus, PlugZap, Save, X } from 'lucide-react'
-import { api, type Lang } from './api'
+import { api, contentLangs, guessLibLang, langName, type ContentLang, type Lang } from './api'
 import { Button } from './ui'
 import { t } from './i18n'
 import { FolderForm } from './Folders'
@@ -11,9 +11,8 @@ export interface CfgView { fields: Record<string, CfgField>; langs: Lang[]; spee
 interface Library { id: string; name: string; folders: string[] }
 interface TestResult { ok: boolean; text: string; libraries?: Library[]; indexers?: Indexer[] }
 
-/** Erste Wahl, wenn noch keine Bibliothek gesetzt ist und Audiobookshelf genau eine hat: nach dem Namen Deutsch oder Französisch, sonst Englisch. */
-const guessLang = (l: Library) => /deutsch|german|\bde\b/i.test(l.name) ? 'ABS_LIBRARY_DE'
-  : /fran[cç]ais|french|franz[oö]sisch|\bfr\b/i.test(l.name) ? 'ABS_LIBRARY_FR' : 'ABS_LIBRARY_EN'
+/** Einstellung der Hauptbibliothek einer Sprache («ABS_LIBRARY_DE») */
+const libKey = (lang: Lang) => `ABS_LIBRARY_${lang.toUpperCase()}`
 interface Indexer { id: number; name: string; protocol: string | null; enabled: boolean }
 
 type Def = { name: string; label: string; hint?: string; type?: 'text' | 'password' | 'checkbox' | 'select' | 'library' | 'libs'; options?: { value: string; label: string }[]; when?: (v: Record<string, string>) => boolean }
@@ -27,6 +26,17 @@ export interface Group { key: string; title: string; text: string; test?: string
 const REGIONS = [['us', 'audible.com'], ['uk', 'audible.co.uk'], ['ca', 'audible.ca'], ['au', 'audible.com.au'], ['de', 'audible.de'],
   ['fr', 'audible.fr'], ['it', 'audible.it'], ['es', 'audible.es'], ['in', 'audible.in'], ['jp', 'audible.co.jp']].map(([value, label]) => ({ value, label }))
 
+/** Je Inhaltssprache: Hauptbibliothek, ihr Ordner und ihr Audible-Store; die Sprachen meldet der Server */
+const langFields = (langs: ContentLang[]): Def[] => [
+  ...langs.map((l): Def => ({ name: libKey(l.code), label: t('Bibliothek {{v0}}', { v0: langName(l.code) }), type: 'library' })),
+  ...langs.map((l): Def => ({ name: `LIBRARY_${l.code.toUpperCase()}_ROOT`, label: t('Ordner der Bibliothek {{v0}}', { v0: langName(l.code) }),
+    hint: t('Pfad in ABW, auf denselben Ordner wie in Audiobookshelf eingebunden'), when: v => !!v[libKey(l.code)] })),
+  ...langs.map((l): Def => ({ name: `AUDIBLE_REGION_${l.code.toUpperCase()}`, label: t('Audible-Store der Bibliothek {{v0}}', { v0: langName(l.code) }),
+    type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v[libKey(l.code)] })),
+]
+/** Felder eines Abschnitts; bei den Bibliotheken zuerst die Felder je Sprache */
+export const groupFields = (g: Group): Def[] => g.libraries ? [...langFields(contentLangs()), ...g.fields] : g.fields
+
 /** Verbindungen in der Reihenfolge des Wizards. Ordner sind immer Pfade aus Sicht von ABW (im Container). */
 export const GROUPS: Group[] = [
   {
@@ -38,17 +48,8 @@ export const GROUPS: Group[] = [
     ],
   },
   {
-    key: 'library', title: t('Bibliotheken'), test: 'abs', libraries: true, text: t('Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine für Englisch, Deutsch und Französisch. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.'),
+    key: 'library', title: t('Bibliotheken'), test: 'abs', libraries: true, text: t('Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine pro Sprache. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.'),
     fields: [
-      { name: 'ABS_LIBRARY_EN', label: t('Englische Bibliothek'), type: 'library' },
-      { name: 'ABS_LIBRARY_DE', label: t('Deutsche Bibliothek'), type: 'library' },
-      { name: 'ABS_LIBRARY_FR', label: t('Französische Bibliothek'), type: 'library' },
-      { name: 'LIBRARY_EN_ROOT', label: t('Ordner der englischen Bibliothek'), hint: t('Pfad in ABW, auf denselben Ordner wie in Audiobookshelf eingebunden'), when: v => !!v.ABS_LIBRARY_EN },
-      { name: 'LIBRARY_DE_ROOT', label: t('Ordner der deutschen Bibliothek'), hint: t('Pfad in ABW, auf denselben Ordner wie in Audiobookshelf eingebunden'), when: v => !!v.ABS_LIBRARY_DE },
-      { name: 'LIBRARY_FR_ROOT', label: t('Ordner der französischen Bibliothek'), hint: t('Pfad in ABW, auf denselben Ordner wie in Audiobookshelf eingebunden'), when: v => !!v.ABS_LIBRARY_FR },
-      { name: 'AUDIBLE_REGION_EN', label: t('Audible-Store der englischen Bibliothek'), type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v.ABS_LIBRARY_EN },
-      { name: 'AUDIBLE_REGION_DE', label: t('Audible-Store der deutschen Bibliothek'), type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v.ABS_LIBRARY_DE },
-      { name: 'AUDIBLE_REGION_FR', label: t('Audible-Store der französischen Bibliothek'), type: 'select', options: REGIONS, hint: t('Derselbe Store wie beim Match in Audiobookshelf'), when: v => !!v.ABS_LIBRARY_FR },
       { name: 'ABS_LIBRARIES_MORE', label: t('Weitere Bibliotheken'), type: 'libs', hint: t('Weitere Hörbuch-Bibliotheken derselben Sprachen, etwa getrennt nach Genre oder für andere Personen. ABW liest den Bestand aus allen. Fehlende Bände landen in der Bibliothek, in der die Serie schon liegt. Benutzer mit verknüpftem Audiobookshelf-Konto sehen in ABW nur die Bibliotheken, die sie dort sehen.') },
       { name: 'LIBRARY_TRASH', label: t('Papierkorb'), hint: t('Für ersetzte und umgewandelte Bücher. Bibliotheken auf einem anderen Laufwerk nutzen stattdessen einen eigenen Ordner .abw-trash.') },
       { name: 'IMPORT_ENABLED', label: t('ABW darf Bücher in die Bibliothek legen'), type: 'checkbox' },
@@ -155,9 +156,7 @@ function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: s
               </select>
               <button type="button" onClick={() => put(rows.filter((_, j) => j !== i))} aria-label={t('Entfernen')} className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-bad sm:order-last"><X size={16} aria-hidden /></button>
               <select aria-label={t('Sprache')} className={input} value={r.lang} onChange={e => edit(i, { lang: e.target.value as MoreLib['lang'] })}>
-                <option value="en">{t('Englisch')}</option>
-                <option value="de">{t('Deutsch')}</option>
-                <option value="fr">{t('Französisch')}</option>
+                {contentLangs().map(l => <option key={l.code} value={l.code}>{langName(l.code)}</option>)}
               </select>
               <input aria-label={t('Ordner in ABW')} placeholder={t('Ordner in ABW, z. B. /library-root/litrpg')} className={`${input} col-span-2 sm:col-span-1`} value={r.root} onChange={e => edit(i, { root: e.target.value })} />
               <input aria-label={t('Papierkorb (optional)')} placeholder={t('Papierkorb (optional), leer = automatisch')} title={t('Muss auf demselben Laufwerk wie die Bibliothek liegen, sonst nutzt ABW .abw-trash in der Bibliothek')} className={`${input} col-span-2 sm:order-last sm:col-span-4`} value={r.trash ?? ''} onChange={e => edit(i, { trash: e.target.value || undefined })} />
@@ -166,7 +165,7 @@ function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: s
         })}
       </div>
       {free.length > 0 && (
-        <button type="button" onClick={() => put([...rows, { id: free[0].id, lang: /deutsch|german|\bde\b/i.test(free[0].name) ? 'de' : /fran[cç]ais|french|\bfr\b/i.test(free[0].name) ? 'fr' : 'en', root: '' }])}
+        <button type="button" onClick={() => put([...rows, { id: free[0].id, lang: guessLibLang(free[0].name), root: '' }])}
           className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold hover:border-accent hover:text-accent">
           <Plus size={14} aria-hidden />{t('Bibliothek hinzufügen')}
         </button>
@@ -174,7 +173,7 @@ function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: s
     </div>
   )
 }
-const PATHS = new Set(['LIBRARY_EN_ROOT', 'LIBRARY_DE_ROOT', 'LIBRARY_FR_ROOT', 'LIBRARY_TRASH', 'USENET_COMPLETE_ROOT', 'TORRENT_COMPLETE_ROOT'])
+const isPath = (name: string) => /^LIBRARY_[A-Z]+_ROOT$/.test(name) || ['LIBRARY_TRASH', 'USENET_COMPLETE_ROOT', 'TORRENT_COMPLETE_ROOT'].includes(name)
 
 type FormProps = { group: Group; cfg: CfgView; onSaved: (c: CfgView) => void; saveLabel?: string }
 
@@ -187,7 +186,8 @@ export function GroupForm(props: FormProps) {
 
 /** Felder, Test, Speichern. onSaved bekommt den neuen Stand. */
 function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormProps) {
-  const start = Object.fromEntries(group.fields.map(f => [f.name, cfg.fields[f.name]?.value ?? '']))
+  const fields = groupFields(group)
+  const start = Object.fromEntries(fields.map(f => [f.name, cfg.fields[f.name]?.value ?? '']))
   const [vals, setVals] = useState<Record<string, string>>(start)
   const [busy, setBusy] = useState<string | null>(null)
   const [result, setResult] = useState<TestResult | null>(null)
@@ -201,7 +201,7 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
     setBusy('test'); setMsg(null)
     try {
       setResult(await api<TestResult>('/config/test', { method: 'POST', body: JSON.stringify({ service: group.test, values: vals }) }))
-      for (const f of group.fields.filter(f => PATHS.has(f.name) && vals[f.name] && (!f.when || f.when(vals)))) {
+      for (const f of fields.filter(f => isPath(f.name) && vals[f.name] && (!f.when || f.when(vals)))) {
         const r = await api<TestResult>('/config/test', { method: 'POST', body: JSON.stringify({ service: 'path:' + f.name, values: vals }) })
         setPaths(p => ({ ...p, [f.name]: r }))
       }
@@ -215,7 +215,8 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
       if (!live) return
       setResult(r)
       const libs = r.libraries ?? []
-      if (libs.length === 1) setVals(v => v.ABS_LIBRARY_EN || v.ABS_LIBRARY_DE || v.ABS_LIBRARY_FR ? v : { ...v, [guessLang(libs[0])]: libs[0].id })
+      // Erste Wahl, wenn noch keine Bibliothek gesetzt ist und Audiobookshelf genau eine hat: Sprache nach ihrem Namen
+      if (libs.length === 1) setVals(v => contentLangs().some(l => v[libKey(l.code)]) ? v : { ...v, [libKey(guessLibLang(libs[0].name))]: libs[0].id })
     }).catch(e => live && setResult({ ok: false, text: (e as Error).message }))
     return () => { live = false }
   }, [group.libraries])
@@ -232,7 +233,7 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
     <div className="rounded-xl border border-line bg-surface p-4">
       <p className="mb-4 text-sm text-muted">{group.text}</p>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        {group.fields.filter(f => !f.when || f.when(vals)).map(f => {
+        {fields.filter(f => !f.when || f.when(vals)).map(f => {
           const meta = cfg.fields[f.name]
           const id = `cfg-${f.name}`
           if (f.type === 'select') return (
@@ -245,7 +246,7 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
           )
           if (f.type === 'libs') return (
             <MoreLibraries key={f.name} value={vals[f.name] ?? ''} onChange={v => set(f.name, v)} libs={result?.libraries ?? []}
-              taken={[vals.ABS_LIBRARY_EN, vals.ABS_LIBRARY_DE, vals.ABS_LIBRARY_FR].filter(Boolean)} label={f.label} hint={f.hint} />
+              taken={contentLangs().map(l => vals[libKey(l.code)]).filter(Boolean)} label={f.label} hint={f.hint} />
           )
           if (f.type === 'library') {
             const libs = result?.libraries ?? []

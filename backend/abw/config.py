@@ -6,15 +6,17 @@ import os
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import langs
+
 DATA_DIR = Path(os.environ.get("ABW_DATA_DIR", "./data"))
 DB_PATH = DATA_DIR / "abw.db"
 STATIC_DIR = Path(os.environ.get("ABW_STATIC_DIR", "../frontend/dist"))
 
-# Sprachen der Hörbücher, in dieser Reihenfolge (Englisch zuerst: Original der meisten Übersetzungen)
-CONTENT_LANGS = ("en", "de", "fr")
-AUDIBLE_LANG = {"en": "english", "de": "german", "fr": "french"}
+# Sprachen der Hörbücher, in dieser Reihenfolge (Englisch zuerst: Original der meisten Übersetzungen); siehe langs.py
+CONTENT_LANGS = langs.CODES
+AUDIBLE_LANG = {x.code: x.audible for x in langs.LANGS}
 # Name der Sprache in Meldungen (übersetzt wird beim Ausliefern, siehe i18n.py)
-LANG_NAME = {"en": "Englisch", "de": "Deutsch", "fr": "Französisch"}
+LANG_NAME = {x.code: x.name for x in langs.LANGS}
 # Audible-Stores: Kürzel -> (Domäne, Provider in Audiobookshelf). ASINs gelten je Store; die Wahl sollte zum Match der
 # Bibliothek in Audiobookshelf passen.
 REGIONS = {"us": ("audible.com", "audible"), "uk": ("audible.co.uk", "audible.uk"), "ca": ("audible.ca", "audible.ca"),
@@ -35,18 +37,14 @@ FIELDS: dict[str, Field] = {
     "ABS_URL": Field("ABS_URL", "url", "http://localhost:13378", "abs"),
     "ABS_PUBLIC_URL": Field("ABS_PUBLIC_URL", "url", "", "abs"),
     "ABS_API_KEY": Field("ABS_API_KEY", "secret", "", "abs"),
-    "ABS_LIBRARY_EN": Field("ABS_LIBRARY_EN", "str", "", "library"),
-    "ABS_LIBRARY_DE": Field("ABS_LIBRARY_DE", "str", "", "library"),
-    "ABS_LIBRARY_FR": Field("ABS_LIBRARY_FR", "str", "", "library"),
-    "LIBRARY_EN_ROOT": Field("LIBRARY_EN_ROOT", "path", "/library-root/audiobooks-en", "library"),
-    "LIBRARY_DE_ROOT": Field("LIBRARY_DE_ROOT", "path", "/library-root/audiobooks-de", "library"),
-    "LIBRARY_FR_ROOT": Field("LIBRARY_FR_ROOT", "path", "/library-root/audiobooks-fr", "library"),
+    # je Sprache: Hauptbibliothek in Audiobookshelf und ihr Ordner
+    **{f"ABS_LIBRARY_{x.code.upper()}": Field(f"ABS_LIBRARY_{x.code.upper()}", "str", "", "library") for x in langs.LANGS},
+    **{f"LIBRARY_{x.code.upper()}_ROOT": Field(f"LIBRARY_{x.code.upper()}_ROOT", "path", f"/library-root/audiobooks-{x.code}", "library")
+       for x in langs.LANGS},
     "LIBRARY_TRASH": Field("LIBRARY_TRASH", "path", "/library-root/.abw-trash", "library"),
     # Weitere Bibliotheken: JSON-Liste [{"id": "<ABS-ID>", "lang": "en", "root": "/library-root/litrpg"}]
     "ABS_LIBRARIES_MORE": Field("ABS_LIBRARIES_MORE", "libs", "", "library"),
-    "AUDIBLE_REGION_EN": Field("AUDIBLE_REGION_EN", "region", "us", "library"),
-    "AUDIBLE_REGION_DE": Field("AUDIBLE_REGION_DE", "region", "de", "library"),
-    "AUDIBLE_REGION_FR": Field("AUDIBLE_REGION_FR", "region", "fr", "library"),
+    **{f"AUDIBLE_REGION_{x.code.upper()}": Field(f"AUDIBLE_REGION_{x.code.upper()}", "region", x.region, "library") for x in langs.LANGS},
     "IMPORT_ENABLED": Field("ABW_IMPORT_ENABLED", "bool", "0", "library"),
     "IMPORT_HARDLINK": Field("ABW_IMPORT_HARDLINK", "bool", "0", "library"),  # Hardlink statt Kopie, Rückfall auf Kopie
     # Ordnerstruktur beim Ablegen (siehe folders.py)
@@ -237,6 +235,11 @@ def lib_root(lib: str | None, lang: str) -> Path:
     """Ordner einer Bibliothek aus Sicht von ABW; ohne Bibliothek oder Ordner der Ordner der Sprache."""
     x = LIBS.get(lib or main_lib(lang) or "")
     return x["root"] if x and x["root"] else LIBRARY_ROOT[lang]
+
+
+def content_view() -> list[dict]:
+    """Sprachen der Hörbücher für die Oberfläche: Kürzel, Name (übersetzt dort) und Erkennung am Bibliotheksnamen."""
+    return [{"code": x.code, "name": x.name, "library": x.library} for x in langs.LANGS]
 
 
 def main_lang() -> str:

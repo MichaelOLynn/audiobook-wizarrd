@@ -24,7 +24,7 @@ interface Bundle {
 }
 interface Review { decide: Dl[]; unsure: Unsure[]; active: Dl[]; history: Dl[]; bundles: Bundle[]; counts: Record<Exclude<Tab, 'pairs' | 'manual'>, number> }
 interface Side { edition_id: number; series_id: number; name: string; lang: string; owned: number; count: number; hours: number; cover: string | null }
-/** de: die übersetzte Fassung (Sprache in de.lang: Deutsch oder Französisch), en: das englische Original; die Schlüssel heissen wie in der API */
+/** de: die übersetzte Fassung (Sprache in de.lang, etwa Deutsch oder Französisch), en: das englische Original; die Schlüssel heissen wie in der API */
 interface Pair { score: number; why: string[]; de: Side; en: Side; rank: number }
 
 const TABS = { decide: t('Entscheiden'), unsure: t('Treffer wählen'), pairs: t('Sprachfassungen'), bundles: t('Sammelbände'), active: t('Unterwegs'), history: t('Verlauf'), manual: t('Handimport') } as const

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 
-from . import config, db, importer, libraries, scoring, torrent, usenet
+from . import config, db, importer, langs, libraries, scoring, torrent, usenet
 
 
 def has_epub(path) -> bool:
@@ -148,13 +148,15 @@ def score(book: dict, hit: dict, siblings: list[str] = ()) -> dict:
     if size and (size < 20_000 or size > (MAX_TORRENT_BYTES if hit.get("source") == "torrent" else MAX_BYTES)):
         add(-100, "Dateigrösse passt nicht zu einem EPUB")
         return out("verworfen", 0)
-    own_lang = {"fr": "Französisch"}.get(book["lang"])  # die gesuchte Sprache ist keine «andere Sprache»
+    me = langs.BY_CODE.get(book["lang"])
+    own_lang = me.name if me else None  # die gesuchte Sprache ist keine «andere Sprache»
     foreign = next((v for k, v in scoring.FOREIGN.items() if v != own_lang and k in have and len(k) > 2), None)
     if foreign:
         add(-100, f"Andere Sprache ({foreign})")
         return out("verworfen", 0)
-    if book["lang"] != "de" and have & {"german", "deutsch", "ger"}:
-        add(-100, "Deutsche Ausgabe, gesucht ist die englische" if book["lang"] == "en" else "Deutsche Ausgabe, gesucht ist die französische")
+    other_lang = next((x for x in langs.LANGS if x is not me and x.names & have), None)
+    if me and other_lang:
+        add(-100, f"{other_lang.name}e Ausgabe, gesucht ist die {me.adj}e")
         return out("verworfen", 0)
     own = _head(book["title"], book.get("series"))
     if not own or not own <= have:
@@ -203,7 +205,7 @@ def score(book: dict, hit: dict, siblings: list[str] = ()) -> dict:
     if "epub" in have:
         pts += 10
         add(10, "Als EPUB gekennzeichnet")
-    marked = have & {"german", "deutsch", "ger"} if book["lang"] == "de" else scoring.french_marked(rel, have)
+    marked = scoring.marked(book["lang"], rel, have)
     lang_unclear = book["lang"] != "en" and bool(book.get("same_title_other_lang")) and not marked
     if lang_unclear:
         pts -= 30
@@ -462,7 +464,7 @@ def mismatch(book: dict, meta: dict, siblings: list[str] = (), seq_ok: bool = Tr
     lang = meta["language"][:2]
     want = book["lang"] if book["lang"] in config.CONTENT_LANGS else "en"
     if not lang and book["lang"] != "en" and book.get("same_title_other_lang"):
-        return f"Die {'deutsche' if book['lang'] == 'de' else 'französische'} und die englische Ausgabe heissen gleich, und das EPUB nennt keine Sprache"
+        return f"Die {langs.get(book['lang']).adj}e und die englische Ausgabe heissen gleich, und das EPUB nennt keine Sprache"
     if lang and lang not in (want, "un") and lang.isalpha():
         return f"Das EPUB ist in einer anderen Sprache ({meta['language']})"
     names = set(scoring.words(" ".join(meta["authors"])))

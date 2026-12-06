@@ -324,10 +324,10 @@ def sync(progress=lambda msg: None, max_age_days: float = MAX_AGE_DAYS) -> str:
     c = db.conn()
     limit = (datetime.now(timezone.utc) - timedelta(days=max_age_days)).isoformat()
     ids = [r["id"] for r in c.execute(
-        "SELECT e.id FROM edition e WHERE e.variant IS NULL AND COALESCE(e.kind, '')<>'single' AND e.lang IN ('en','de','fr')"
+        "SELECT e.id FROM edition e WHERE e.variant IS NULL AND COALESCE(e.kind, '')<>'single' AND e.lang IN (" + ",".join("?" * len(config.CONTENT_LANGS)) + ")"
         " AND (e.fb_at IS NULL OR e.fb_at < ?)"
         " AND (e.monitored=1 OR e.link_source='added' OR EXISTS (SELECT 1 FROM book b WHERE b.edition_id=e.id AND b.owned=1))"
-        " ORDER BY e.fb_at IS NOT NULL, e.fb_at LIMIT ?", (limit, PER_RUN))]
+        " ORDER BY e.fb_at IS NOT NULL, e.fb_at LIMIT ?", (*config.CONTENT_LANGS, limit, PER_RUN))]
     new = 0
     for i, eid in enumerate(ids, 1):
         try:

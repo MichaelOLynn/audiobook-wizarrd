@@ -7,9 +7,9 @@ from datetime import datetime, timezone
 import httpx
 
 from . import abs as abs_mod
-from . import config, db
+from . import config, db, langs
 
-REGION = {"en": "us", "de": "de", "fr": "fr"}
+REGION = {x.code: x.chapters for x in langs.LANGS}
 
 
 def candidates_sql() -> str:

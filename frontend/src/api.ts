@@ -2,11 +2,25 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { locale, t, uiLang } from './i18n'
 import { dateOrder, fmtTime, numDate } from './dates'
 
-/** Inhaltssprachen (je eine Bibliothek und ein Audible-Store), in dieser Reihenfolge */
-export type Lang = 'en' | 'de' | 'fr'
-export const ALL_LANGS: Lang[] = ['en', 'de', 'fr']
+/** Inhaltssprache (je eine Bibliothek und ein Audible-Store): Kürzel wie «en» */
+export type Lang = string
+/** Inhaltssprache laut Server: Kürzel, deutscher Name (übersetzt mit t) und Muster für Bibliotheksnamen in Audiobookshelf */
+export interface ContentLang { code: Lang; name: string; library: string }
+// Grundstand, bis der Server seine Sprachen meldet (Anmeldestatus)
+let content: ContentLang[] = [
+  { code: 'en', name: 'Englisch', library: 'english|englisch|\\ben\\b' },
+  { code: 'de', name: 'Deutsch', library: 'deutsch|german|\\bde\\b' },
+  { code: 'fr', name: 'Französisch', library: 'fran[cç]ais|french|franz[oö]sisch|\\bfr\\b' },
+]
+/** Alle Inhaltssprachen, in der Reihenfolge des Servers */
+export let ALL_LANGS: Lang[] = content.map(c => c.code)
+export const contentLangs = (): ContentLang[] => content
+export const setContentLangs = (ls?: ContentLang[]) => { if (ls?.length) { content = ls; ALL_LANGS = ls.map(c => c.code) } }
+/** Sprache nach dem Namen einer Bibliothek in Audiobookshelf; ohne Hinweis Englisch */
+export const guessLibLang = (name: string): Lang =>
+  content.find(c => c.code !== 'en' && c.library && new RegExp(c.library, 'i').test(name))?.code ?? 'en'
 /** Name einer Inhaltssprache in der Sprache der Oberfläche («Englisch», «Deutsch», «Französisch») */
-export const langName = (l: string): string => ({ en: t('Englisch'), de: t('Deutsch'), fr: t('Französisch') } as Record<string, string>)[l] ?? l.toUpperCase()
+export const langName = (l: string): string => { const c = content.find(x => x.code === l); return c ? t(c.name) : l.toUpperCase() }
 /** Sprachname mitten im Satz: auf Französisch klein («en anglais»), auf Deutsch und Englisch wie langName */
 export const langWord = (l: string): string => uiLang() === 'fr' ? langName(l).toLowerCase() : langName(l)
 /** Sprachnamen als Aufzählung mit «oder»: «Englisch, Deutsch oder Französisch» */
