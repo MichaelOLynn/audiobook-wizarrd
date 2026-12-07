@@ -1880,5 +1880,6 @@
  "Ordner der Bibliothek {{v0}}": "Folder for the {{v0}} library",
  "Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine pro Sprache. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.": "Pick your audiobook libraries from Audiobookshelf, one per language. Leave a language you don't have on “none”. ABW only needs the folders if it should file books itself.",
  "{{v0}} {{v1}}": "{{v0}} {{v1}}",
- "Niederländisch": "Dutch"
+ "Niederländisch": "Dutch",
+ "Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.": "It describes its tools in English, in German with ?lang=de or in French with ?lang=fr."
 }

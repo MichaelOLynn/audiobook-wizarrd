@@ -4,13 +4,15 @@ Meldungen lesen, im Audible-Katalog suchen, und auf Wunsch Bücher hinzufügen o
 Übertragung: «Streamable HTTP» unter POST /api/mcp (JSON-RPC 2.0, Antwort als JSON). Anmeldung mit einem API-Schlüssel
 (`Authorization: Bearer abw_…`), die Rechte sind die des Benutzers. Standard nur lesend; Werkzeuge, die etwas ändern,
 schaltet ein Administrator unter Einstellungen frei (`mcp_write` für Wünsche, `mcp_pick` für Treffer).
+Beschreibungen und Fehlermeldungen kommen in der Sprache der Anfrage (`?lang=`, X-ABW-Lang oder Accept-Language), ohne Angabe
+auf Englisch: KI-Assistenten schicken meist keine Sprache mit.
 Treffer sieht und wählt nur ein Schlüssel eines Administrators, wie in der Oberfläche. Gewählt wird nur aus der gespeicherten
 Trefferliste eines Bandes; die Quellen fragt der MCP-Server nie neu (API-Limits der Indexer).
 """
 import json
 from datetime import date, timedelta
 
-from . import __version__, activity, audible, config, db, library, metrics, notifications, scoring, search
+from . import __version__, activity, audible, config, db, i18n, library, metrics, notifications, scoring, search
 
 PROTOCOL = "2025-06-18"
 
@@ -103,8 +105,15 @@ def allowed(name: str, user: dict | None) -> bool:
     return bool(t) and (not t.get("write") or writable(t["write"])) and (not t.get("admin") or (user or {}).get("role") == "admin")
 
 
-def tool_list(user: dict | None) -> list[dict]:
-    return [{"name": k, "description": v["description"], "inputSchema": v["schema"],
+def _tr_schema(schema, to: str):
+    """Beschreibungen in einem Eingabeschema übersetzen (Werte wie enum bleiben)."""
+    if isinstance(schema, dict):
+        return {k: i18n.tr(v, to) if k == "description" else _tr_schema(v, to) for k, v in schema.items()}
+    return schema
+
+
+def tool_list(user: dict | None, to: str = "de") -> list[dict]:
+    return [{"name": k, "description": i18n.tr(v["description"], to), "inputSchema": _tr_schema(v["schema"], to),
              "annotations": {"readOnlyHint": not v.get("write"), "destructiveHint": False}}
             for k, v in TOOLS.items() if allowed(k, user)]
 
@@ -314,31 +323,34 @@ def _err(rid, code: int, text: str) -> dict:
     return {"jsonrpc": "2.0", "id": rid, "error": {"code": code, "message": text}}
 
 
-def handle(msg: dict, user: dict, load, calendar) -> dict | None:
-    """Eine JSON-RPC-Nachricht. Benachrichtigungen (ohne id) bekommen keine Antwort."""
+INSTRUCTIONS = ("Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. "
+                "Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: "
+                "Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. "
+                "pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.")
+
+
+def handle(msg: dict, user: dict, load, calendar, to: str = "de") -> dict | None:
+    """Eine JSON-RPC-Nachricht. Benachrichtigungen (ohne id) bekommen keine Antwort. to: Sprache der Texte."""
     method, rid, params = msg.get("method"), msg.get("id"), msg.get("params") or {}
     if rid is None:
         return None
     if method == "initialize":
         return _ok(rid, {"protocolVersion": params.get("protocolVersion") or PROTOCOL, "capabilities": {"tools": {"listChanged": False}},
                          "serverInfo": {"name": "audiobook-wizarrd", "version": __version__},
-                         "instructions": "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. "
-                                         "Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: "
-                                         "Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. "
-                                         "pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung."})
+                         "instructions": i18n.tr(INSTRUCTIONS, to)})
     if method == "ping":
         return _ok(rid, {})
     if method == "tools/list":
-        return _ok(rid, {"tools": tool_list(user)})
+        return _ok(rid, {"tools": tool_list(user, to)})
     if method == "tools/call":
         name = params.get("name")
         if not allowed(name, user):
-            return _err(rid, -32602, f"Unbekanntes Werkzeug: {name}")
+            return _err(rid, -32602, i18n.tr(f"Unbekanntes Werkzeug: {name}", to))
         try:
             data = call(name, params.get("arguments") or {}, user, load, calendar)
             return _ok(rid, {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, default=str)}], "isError": False})
         except KeyError as exc:  # Pflichtangabe fehlt
-            return _ok(rid, {"content": [{"type": "text", "text": f"Angabe fehlt: {exc.args[0]}"}], "isError": True})
+            return _ok(rid, {"content": [{"type": "text", "text": i18n.tr(f"Angabe fehlt: {exc.args[0]}", to)}], "isError": True})
         except Exception as exc:  # noqa: BLE001 - Fehler gehen als Werkzeug-Ergebnis an das Modell
-            return _ok(rid, {"content": [{"type": "text", "text": str(exc)[:500]}], "isError": True})
-    return _err(rid, -32601, f"Methode nicht unterstützt: {method}")
+            return _ok(rid, {"content": [{"type": "text", "text": i18n.tr(str(exc), to)[:500]}], "isError": True})
+    return _err(rid, -32601, i18n.tr(f"Methode nicht unterstützt: {method}", to))

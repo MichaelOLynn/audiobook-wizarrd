@@ -274,7 +274,7 @@ Audiobookshelf account, so other clients keep working side by side.
 - **Multiple users and roles:** create accounts, or **sign in with your Audiobookshelf account** and import its users. The player
   always plays as the signed-in user's own Audiobookshelf account; the app never sees an Audiobookshelf token
 - **API keys** per user (`X-Api-Key` header) for your own scripts and tools
-- **MCP server** (`/api/mcp`) for AI assistants such as Claude: ask "what is missing in series X?" or "what comes out soon?".
+- **MCP server** (`/api/mcp`) for AI assistants such as Claude: ask "what is missing in series X?" or "what comes out soon?". Tool descriptions are in English; add `?lang=de` or `?lang=fr` for German or French.
   Read-only unless an admin allows adding requests; a separate switch lets an assistant **pick search results** for admins
   (only from the stored result list, with a daily limit and a note on every download it started, plus the history of earlier picks to learn from)
 - **Metrics** for Prometheus (`/api/metrics`) and Home Assistant (`/api/metrics.json`): missing volumes, downloads, next release, listening time

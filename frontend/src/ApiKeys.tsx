@@ -72,7 +72,7 @@ function Interfaces() {
   const set = async (body: Partial<Pick<McpSettings, 'write' | 'pick' | 'pick_daily'>>) => { await api('/mcp/settings', { method: 'POST', body: JSON.stringify(body) }); reload() }
   return (
     <div className="space-y-2 border-t border-line pt-3 text-sm text-muted">
-      <p>{t('MCP-Server für KI-Assistenten (Claude, Hermes):')} <code className="font-mono text-xs">{base}/api/mcp</code> {t('mit dem Kopf «Authorization: Bearer <Schlüssel>». Fragen wie «Was fehlt in Serie X?» oder «Was erscheint bald?».')}</p>
+      <p>{t('MCP-Server für KI-Assistenten (Claude, Hermes):')} <code className="font-mono text-xs">{base}/api/mcp</code> {t('mit dem Kopf «Authorization: Bearer <Schlüssel>». Fragen wie «Was fehlt in Serie X?» oder «Was erscheint bald?».')} {t('Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.')}</p>
       {admin && <p>{t('Kennzahlen für Prometheus:')} <code className="font-mono text-xs">{base}/api/metrics</code>{t(', für Home Assistant als JSON:')} <code className="font-mono text-xs">{base}/api/metrics.json</code></p>}
       {admin && data && (
         <Switch on={data.write} onChange={v => set({ write: v })}

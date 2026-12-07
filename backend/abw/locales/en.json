@@ -984,5 +984,6 @@
  "französisch": "French",
  "Niederländisch": "Dutch",
  "niederländisch": "Dutch",
- "Bibliothek Niederländisch": "Dutch library"
+ "Bibliothek Niederländisch": "Dutch library",
+ "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.": "AudioBook Wizarrd audiobook library: series, missing and announced volumes, notifications. Under “Select a result” (unsure_books, book_hits) are volumes with only unsure search results: check title, size and runtime against the wanted volume, then pick_hit, decline_hits or hide_hit. pick_history shows earlier decisions with the result of the check."
 }

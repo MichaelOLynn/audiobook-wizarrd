@@ -3,12 +3,29 @@ import json
 
 from fastapi.testclient import TestClient
 
-from abw import audible, db, library
+from abw import audible, db, i18n, library, mcp
 from abw.api import app
 
 
 def rpc(c, method, params=None, rid=1):
     return c.post("/api/mcp", json={"jsonrpc": "2.0", "id": rid, "method": method, "params": params or {}}).json()
+
+
+def test_mcp_sprache():
+    """Ohne Sprachangabe Englisch (GitHub #24), sonst ?lang= oder die Kopfzeilen; Texte und Fehler in derselben Sprache."""
+    db.init()
+    c = TestClient(app)
+    tools = {t["name"]: t for t in rpc(c, "tools/list")["result"]["tools"]}
+    assert tools["find_series"]["description"].startswith("Search the library")
+    assert tools["find_series"]["inputSchema"]["properties"]["query"]["description"] == "Part of the series or author name"
+    assert rpc(c, "initialize")["result"]["instructions"].startswith("AudioBook Wizarrd audiobook library")
+    assert rpc(c, "gibtsnicht")["error"]["message"] == "Method not supported: gibtsnicht"
+    de = c.post("/api/mcp?lang=de", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).json()
+    assert next(t for t in de["result"]["tools"] if t["name"] == "find_series")["description"].startswith("Serien der Bibliothek")
+    fr = c.post("/api/mcp", headers={"Accept-Language": "fr-CH,fr;q=0.9"}, json={"jsonrpc": "2.0", "id": 1, "method": "initialize"}).json()
+    assert fr["result"]["instructions"].startswith("Bibliothèque de livres audio")
+    for t in (mcp.TOOLS[k] for k in mcp.TOOLS):
+        assert i18n.tr(t["description"], "en") != t["description"]
 
 
 def test_mcp(monkeypatch):
@@ -34,7 +51,7 @@ def test_mcp(monkeypatch):
     r = rpc(c, "tools/call", {"name": "add_wish", "arguments": {"asin": "B0SUCHE001", "lang": "en"}})["result"]
     assert not r["isError"] and added[0]["asin"] == "B0SUCHE001"
     r = rpc(c, "tools/call", {"name": "add_wish", "arguments": {"asin": "B0SUCHE001"}})["result"]
-    assert r["isError"] and r["content"][0]["text"] == "Angabe fehlt: lang"
+    assert r["isError"] and r["content"][0]["text"] == "Missing value: lang"
     db.set_setting("mcp_write", "0")
     assert rpc(c, "gibtsnicht")["error"]["code"] == -32601
 

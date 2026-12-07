@@ -2583,11 +2583,14 @@ async def mcp_endpoint(request: Request):
     try:
         body = await request.json()
     except Exception:  # noqa: BLE001
-        return JSONResponse(mcp._err(None, -32700, "Ungültiges JSON"), status_code=400)
+        return JSONResponse(mcp._err(None, -32700, "Invalid JSON"), status_code=400)
     user = me(request)
+    # KI-Assistenten schicken meist keine Sprache: dann Englisch statt Deutsch
+    h = request.headers
+    to = i18n.pick(request.query_params.get("lang") or h.get("x-abw-lang") or h.get("accept-language"), "en")
     msgs = body if isinstance(body, list) else [body]
     from starlette.concurrency import run_in_threadpool
-    out = [r for m in msgs if isinstance(m, dict) and (r := await run_in_threadpool(mcp.handle, m, user, load, calendar)) is not None]
+    out = [r for m in msgs if isinstance(m, dict) and (r := await run_in_threadpool(mcp.handle, m, user, load, calendar, to)) is not None]
     if not out:
         return Response(status_code=202)
     return JSONResponse(out if isinstance(body, list) else out[0])
