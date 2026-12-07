@@ -12,6 +12,7 @@ from . import config
 _releases: dict[str, tuple[float, dict]] = {}
 META_TIMEOUT_MIN = 20     # ohne Metadaten gilt ein Torrent als tot
 STALL_TIMEOUT_H = 12      # so lange ohne Fortschritt, dann aufgeben
+TAG = re.compile(r"abw-(?:ebook-|lib-)?\d+-[0-9a-f]{8}")  # Etikett eines Downloads, gleich dem Ordnernamen
 
 
 def client_ready() -> bool:
@@ -186,6 +187,7 @@ class Qbit:
         self.http.post("/api/v2/torrents/setLocation", data={"hashes": t["hash"], "location": f"{config.QBIT_SAVE_ROOT}/{marker}"}).raise_for_status()
         if old:
             self.http.post("/api/v2/torrents/removeTags", data={"hashes": t["hash"], "tags": ",".join(old)})
+            self.drop_tags([x for x in old if TAG.fullmatch(x)])
         self.http.post("/api/v2/torrents/addTags", data={"hashes": t["hash"], "tags": marker}).raise_for_status()
         if t.get("progress", 0) < 1:
             self.http.post("/api/v2/torrents/start", data={"hashes": t["hash"]})
@@ -196,7 +198,12 @@ class Qbit:
     def remove(self, h: str, delete_files: bool, marker: str = "") -> None:
         self.http.post("/api/v2/torrents/delete", data={"hashes": h, "deleteFiles": "true" if delete_files else "false"}).raise_for_status()
         if marker:
-            self.http.post("/api/v2/torrents/deleteTags", data={"tags": marker})
+            self.drop_tags([marker])
+
+    def drop_tags(self, tags: list[str]) -> None:
+        """Etiketten aus der Liste von qBittorrent löschen; am Torrent allein entfernt, blieben sie dort stehen."""
+        for i in range(0, len(tags), 100):
+            self.http.post("/api/v2/torrents/deleteTags", data={"tags": ",".join(tags[i:i + 100])})
 
 
 def submit(guid: str, marker: str, force: bool = False) -> str:
@@ -312,6 +319,20 @@ def seeding(marker: str) -> bool:
             return q.by_tag(marker) is not None
     except Exception:  # noqa: BLE001
         return True
+
+
+def prune_tags() -> int:
+    """Etiketten von ABW löschen, die an keinem Torrent mehr hängen, etwa weil der Torrent nach dem Verteilen oder von Hand
+    entfernt wurde. Etiketten laufender Downloads bleiben. Liefert die Zahl der gelöschten."""
+    from . import dlclients
+    if dlclients.torrent_client() != "qbittorrent" or not client_ready():
+        return 0
+    with Qbit() as q:
+        used = {x.strip() for t in q.http.get("/api/v2/torrents/info").raise_for_status().json() for x in (t.get("tags") or "").split(",")}
+        orphans = [x for x in q.http.get("/api/v2/torrents/tags").raise_for_status().json()
+                   if TAG.fullmatch(x) and x not in used and not busy([x])]
+        q.drop_tags(orphans)
+    return len(orphans)
 
 
 def forget(marker: str) -> None:

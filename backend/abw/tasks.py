@@ -25,7 +25,7 @@ TASKS = {
     "downloads": ("Downloads verfolgen", "Fragt den Stand der von ABW gestarteten Downloads in SABnzbd, qBittorrent und den Download-Clients der Erweiterungen ab; fertige Torrents werden sofort gestoppt.", 1, search.track),
     "auto": ("Suchlauf (Automatik)", "Sucht fällige fehlende Bände überwachter Serien und lädt sichere Treffer. Läuft nur bei eingeschalteter Automatik.", 15, search.auto_run),
     "verify": ("Ankunftsprüfung", "Prüft angekommene Hörbücher: Dateien, Laufzeit gegen Audible, Tags und gesprochene Ansage.", 1, search.verify_arrived),
-    "cleanup": ("Aufräumen", "Verschiebt Reste abgelegter, defekter und verworfener Downloads nach einem Tag in den Papierkorb. Läuft nur bei eingeschaltetem Schalter.", 60, cleanup.auto),
+    "cleanup": ("Aufräumen", "Verschiebt Reste abgelegter, defekter und verworfener Downloads nach einem Tag in den Papierkorb. Läuft nur bei eingeschaltetem Schalter. Unbenutzte Etiketten von ABW in qBittorrent löscht sie immer.", 60, cleanup.auto),
     "ebooks": ("E-Books im Bestand prüfen", "Merkt je Buch, ob in seinem Ordner ein EPUB liegt. Liest nur, ändert keine Dateien.", 360, ebook.scan),
     "ebook_dl": ("E-Book-Downloads verfolgen", "Fragt den Stand der EPUB-Downloads in SABnzbd und qBittorrent ab, prüft angekommene EPUBs (Titel, Autor, Sprache) und legt sie in den Ordner des Hörbuchs.", 1, ebook.track),
     "ebook_auto": ("E-Books suchen (Automatik)", "Sucht das EPUB zu neu abgelegten Hörbüchern und vorab zu angekündigten Bänden, deren Hörbuch noch nicht erschienen ist (Usenet, sonst EBookBay und Internet Archive), je drei Bücher pro Lauf. Jeder Teil hat seinen Schalter.", 30, ebook.auto),

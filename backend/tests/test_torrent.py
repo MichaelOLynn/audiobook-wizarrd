@@ -115,3 +115,48 @@ def test_treffer_ohne_link():
     torrent._releases["g2"] = (0, {"guid": "g2"})
     with pytest.raises(ValueError):
         torrent.fetch("g2")
+
+
+class FakeHttp:
+    """Antworten von qBittorrent für Etiketten; merkt sich die gelöschten."""
+    def __init__(self, torrents, tags):
+        self.torrents, self.tags, self.deleted = torrents, tags, []
+
+    def get(self, path, params=None):
+        data = self.torrents if path.endswith("/info") else self.tags
+        return type("R", (), {"raise_for_status": lambda r: r, "json": lambda r: data})()
+
+    def post(self, path, data=None):
+        if path.endswith("/deleteTags"):
+            self.deleted += data["tags"].split(",")
+        return type("R", (), {"raise_for_status": lambda r: r})()
+
+
+def test_unbenutzte_etiketten_werden_geloescht(monkeypatch):
+    from abw import config, dlclients
+    db.init()
+    c = db.conn()
+    c.execute("DELETE FROM download")
+    c.execute("INSERT INTO download(book_id, source, release_title, marker, state, created, updated) VALUES(1,'audiobookbay','x','abw-3-0000000c','queued','t','t')")
+    monkeypatch.setattr(dlclients, "torrent_client", lambda: "qbittorrent")
+    monkeypatch.setattr(torrent, "client_ready", lambda: True)
+    http = FakeHttp([{"hash": "a", "tags": "abw-1-0000000a, eigenes"}],
+                    ["abw-1-0000000a", "abw-2-0000000b", "abw-ebook-5-0000000d", "abw-lib-6-0000000e", "abw-3-0000000c", "eigenes", "abw-fremd"])
+    q = FakeQbit(None)
+    q.http = http
+    drop = torrent.Qbit.drop_tags
+    q.drop_tags = lambda tags: drop(q, tags)
+    monkeypatch.setattr(torrent, "Qbit", lambda: q)
+    # am Torrent, fremd oder zu einem wartenden Download: bleibt
+    assert torrent.prune_tags() == 3
+    assert http.deleted == ["abw-2-0000000b", "abw-ebook-5-0000000d", "abw-lib-6-0000000e"]
+
+    monkeypatch.setattr(dlclients, "torrent_client", lambda: "realdebrid")
+    assert torrent.prune_tags() == 0
+
+
+def test_uebernommener_torrent_loescht_das_alte_etikett():
+    q = torrent.Qbit.__new__(torrent.Qbit)
+    q.http = FakeHttp([], [])
+    q.take_over({"hash": "a", "tags": "abw-1-0000000a,eigenes", "progress": 1}, "abw-2-0000000b")
+    assert q.http.deleted == ["abw-1-0000000a"]

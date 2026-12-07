@@ -105,8 +105,14 @@ def purge(older_than_days: int) -> dict:
 
 
 def auto(progress=lambda msg: None) -> str:
+    try:  # Etiketten in qBittorrent räumt ABW immer auf, auch bei ausgeschaltetem Schalter: sie gehören nur ABW
+        tags = torrent.prune_tags()
+    except Exception:  # noqa: BLE001
+        tags = 0
     if db.setting("auto_cleanup") != "1":
         n = len(candidates())
-        return f"Automatisches Aufräumen ist ausgeschaltet, {n} Ordner warten" if n else "Nichts aufzuräumen"
-    r = run(min_age_hours=24)
-    return f"{r['moved']} Ordner in den Papierkorb verschoben ({round(r['bytes'] / 1e6)} MB)" if r["moved"] else "Nichts aufzuräumen"
+        msg = f"Automatisches Aufräumen ist ausgeschaltet, {n} Ordner warten" if n else "Nichts aufzuräumen"
+    else:
+        r = run(min_age_hours=24)
+        msg = f"{r['moved']} Ordner in den Papierkorb verschoben ({round(r['bytes'] / 1e6)} MB)" if r["moved"] else "Nichts aufzuräumen"
+    return "; ".join([msg, f"{tags} unbenutzte Etiketten in qBittorrent gelöscht"]) if tags else msg
