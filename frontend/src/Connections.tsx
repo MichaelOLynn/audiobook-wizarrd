@@ -15,7 +15,7 @@ interface TestResult { ok: boolean; text: string; libraries?: Library[]; indexer
 const libKey = (lang: Lang) => `ABS_LIBRARY_${lang.toUpperCase()}`
 interface Indexer { id: number; name: string; protocol: string | null; enabled: boolean }
 
-type Def = { name: string; label: string; hint?: string; type?: 'text' | 'password' | 'checkbox' | 'select' | 'library' | 'libs'; options?: { value: string; label: string }[]; when?: (v: Record<string, string>) => boolean }
+type Def = { name: string; label: string; hint?: string; type?: 'text' | 'password' | 'checkbox' | 'select' | 'library' | 'libs' | 'newznab'; options?: { value: string; label: string }[]; when?: (v: Record<string, string>) => boolean }
 
 const uc = (v: Record<string, string>) => (v.USENET_CLIENT || 'sabnzbd').toLowerCase()
 const tc = (v: Record<string, string>) => (v.TORRENT_CLIENT || 'qbittorrent').toLowerCase()
@@ -69,6 +69,10 @@ export const GROUPS: Group[] = [
       { name: 'TORRENT_INDEXER_IDS', label: t('Torrent-Indexer für Hörbücher (IDs)') },
       { name: 'EBOOK_TORRENT_INDEXER_IDS', label: t('Torrent-Indexer für E-Books (IDs)') },
     ],
+  },
+  {
+    key: 'newznab', title: t('Newznab-Indexer'), test: 'newznab', optional: true, text: t('Usenet-Indexer direkt eintragen, ohne Prowlarr. Adresse und API-Schlüssel stehen im Profil beim Indexer. Geht auch zusammen mit Prowlarr.'),
+    fields: [{ name: 'NEWZNAB_INDEXERS', label: t('Indexer'), type: 'newznab' }],
   },
   {
     key: 'sabnzbd', title: t('Usenet-Download'), test: 'sabnzbd', optional: true, text: t('Download aus dem Usenet mit SABnzbd oder NZBGet. Programme mit der Schnittstelle von SABnzbd gehen auch.'),
@@ -173,6 +177,36 @@ function MoreLibraries({ value, onChange, libs, taken, label, hint }: { value: s
     </div>
   )
 }
+interface NzbIndexer { name: string; url: string; key: string; key_set?: boolean; cats: string }
+
+/** Newznab-Indexer: je Zeile Name, Adresse, API-Schlüssel und (freiwillig) Kategorien. Gespeichert als JSON; der Server
+ *  schickt Schlüssel nie mit, ein leerer Schlüssel behält den gespeicherten. */
+function NewznabIndexers({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const rows = parseMore(value) as unknown as NzbIndexer[]
+  const put = (next: NzbIndexer[]) => onChange(next.length ? JSON.stringify(next) : '')
+  const edit = (i: number, patch: Partial<NzbIndexer>) => put(rows.map((r, j) => j === i ? { ...r, ...patch } : r))
+  return (
+    <div className="md:col-span-2">
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={i} className="grid grid-cols-[1fr_auto] gap-2 rounded-lg border border-line p-2 sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto]">
+            <input aria-label={t('Name')} placeholder={t('Name, z. B. NZBgeek')} className={input} value={r.name} onChange={e => edit(i, { name: e.target.value })} />
+            <button type="button" onClick={() => put(rows.filter((_, j) => j !== i))} aria-label={t('Entfernen')} className="inline-flex h-10 w-10 items-center justify-center rounded-lg text-muted hover:text-bad sm:order-last"><X size={16} aria-hidden /></button>
+            <input aria-label={t('Adresse')} placeholder={t('Adresse, z. B. https://api.nzbgeek.info')} className={`${input} col-span-2 sm:col-span-1`} value={r.url} onChange={e => edit(i, { url: e.target.value })} />
+            <input aria-label={t('API-Schlüssel')} type="password" autoComplete="off" placeholder={r.key_set ? t('gesetzt, leer lassen zum Behalten') : t('API-Schlüssel')}
+              className={`${input} col-span-2 sm:order-last sm:col-span-2`} value={r.key} onChange={e => edit(i, { key: e.target.value })} />
+            <input aria-label={t('Kategorien (optional)')} placeholder={t('Kategorien (optional)')} title={t('Leer = 3030, 3050, 3060. Nur für Hörbücher; E-Books sucht ABW immer in 7020')}
+              className={`${input} col-span-2 sm:order-last sm:col-span-1`} value={r.cats} onChange={e => edit(i, { cats: e.target.value })} />
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={() => put([...rows, { name: '', url: '', key: '', cats: '' }])}
+        className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold hover:border-accent hover:text-accent">
+        <Plus size={14} aria-hidden />{t('Indexer hinzufügen')}
+      </button>
+    </div>
+  )
+}
 const isPath = (name: string) => /^LIBRARY_[A-Z]+_ROOT$/.test(name) || ['LIBRARY_TRASH', 'USENET_COMPLETE_ROOT', 'TORRENT_COMPLETE_ROOT'].includes(name)
 
 type FormProps = { group: Group; cfg: CfgView; onSaved: (c: CfgView) => void; saveLabel?: string }
@@ -225,7 +259,7 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
     try {
       const c = await api<CfgView>('/config', { method: 'PUT', body: JSON.stringify({ values: vals }) })
       setMsg({ ok: true, text: t('Gespeichert') }); onSaved(c)
-      setVals(v => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, c.fields[k]?.kind === 'secret' ? '' : x])))
+      setVals(v => Object.fromEntries(Object.entries(v).map(([k, x]) => [k, c.fields[k]?.kind === 'secret' ? '' : c.fields[k]?.kind === 'newznab' ? c.fields[k].value : x])))
     } catch (e) { setMsg({ ok: false, text: (e as Error).message }) } finally { setBusy(null) }
   }
 
@@ -244,6 +278,7 @@ function ServiceForm({ group, cfg, onSaved, saveLabel = t('Speichern') }: FormPr
               </select>
             </div>
           )
+          if (f.type === 'newznab') return <NewznabIndexers key={f.name} value={vals[f.name] ?? ''} onChange={v => set(f.name, v)} />
           if (f.type === 'libs') return (
             <MoreLibraries key={f.name} value={vals[f.name] ?? ''} onChange={v => set(f.name, v)} libs={result?.libraries ?? []}
               taken={contentLangs().map(l => vals[libKey(l.code)]).filter(Boolean)} label={f.label} hint={f.hint} />

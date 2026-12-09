@@ -155,7 +155,7 @@ def released(progress=lambda msg: None) -> str:
     today = date.today()
     n = 0
     if c.execute("SELECT 1 FROM follow LIMIT 1").fetchone() or c.execute("SELECT 1 FROM book WHERE wanted_by IS NOT NULL LIMIT 1").fetchone():
-        for b in c.execute("SELECT * FROM book WHERE owned=0 AND release_date<=? AND release_date>=?",
+        for b in c.execute("SELECT * FROM book WHERE owned=0 AND ignored IS NULL AND release_date<=? AND release_date>=?",
                            (today.isoformat(), (today - timedelta(days=5)).isoformat())).fetchall():
             n += book_event("released", "Hörbuch erschienen", b, extra="wird jetzt gesucht")
     c.execute("DELETE FROM notification WHERE created < ?", ((datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).isoformat(),))

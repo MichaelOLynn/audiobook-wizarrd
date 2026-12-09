@@ -276,6 +276,7 @@ MIGRATIONS = [  # (Tabelle, Spalte, Typ) für Spalten, die nach der ersten Versi
     ("book", "src_url", "TEXT"),  # Seite des Bandes in diesem Katalog
     ("book", "src_date", "TEXT"),  # Hardcover: Erscheinen des Buches (E-Book), wenn das Hörbuch noch keinen Termin hat
     ("edition", "fb_at", "TEXT"),  # letzte Abfrage der weiteren Kataloge
+    ("book", "ignored", "TEXT"),  # Zeitpunkt, zu dem der Band von Hand ignoriert wurde: zählt nicht als fehlend, wird nicht gesucht
 ]
 
 

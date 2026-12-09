@@ -15,6 +15,7 @@ import { play } from '../player/store'
 import { openPlayer } from '../player/host'
 
 const SEARCHABLE = ['missing', 'searching', 'failed']
+const IGNORABLE = [...SEARCHABLE, 'upcoming', 'ignored']
 const DL_TEXT: Record<string, string> = {
   arrived: t('Heruntergeladen, die Ankunftsprüfung läuft gleich.'),
   verified: t('Prüfung bestanden, bereit für die Ablage.'),
@@ -137,6 +138,7 @@ export function BookCard({ b, absUrl, lang, canMark, onSearch, onChange, note }:
   const autoSt = useData<{ running: boolean; result: string | null; text: string }>(autoRun ? `/books/${b.id}/autosearch` : null, 2000).data
   const autoBusy = autoRun && (!autoSt || autoSt.running)
   const startAuto = async () => { await api(`/books/${b.id}/autosearch`, { method: 'POST' }); setAutoRun(true) }
+  const ignore = async () => { await api(`/books/${b.id}/ignore`, { method: 'POST', body: JSON.stringify({ ignored: b.state !== 'ignored' }) }); onChange() }
   const link = b.abs_item_id && absUrl ? `${absUrl}/item/${b.abs_item_id}` : b.asin ? audibleUrl(lang, b.asin) : b.source?.url ?? null
   const where = b.abs_item_id ? t('in Audiobookshelf') : b.asin || !b.source ? t('bei Audible') : t('bei {{v0}}', { v0: b.source.name })
   return (
@@ -152,7 +154,7 @@ export function BookCard({ b, absUrl, lang, canMark, onSearch, onChange, note }:
             </span>
           </span>
         </button>
-      ) : <Cover src={b.cover} alt={b.title} className={`h-24 w-24 shrink-0 rounded-lg ${b.state === 'owned' ? '' : 'opacity-70 saturate-50'}`} />}
+      ) : <Cover src={b.cover} alt={b.title} className={`h-24 w-24 shrink-0 rounded-lg ${b.state === 'owned' ? '' : b.state === 'ignored' ? 'opacity-40 saturate-0' : 'opacity-70 saturate-50'}`} />}
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
@@ -208,6 +210,13 @@ export function BookCard({ b, absUrl, lang, canMark, onSearch, onChange, note }:
               {autoBusy ? <Loader2 size={13} aria-hidden className="animate-spin" /> : <WandSparkles size={13} aria-hidden />}{autoBusy ? t('Sucht…') : t('Automatisch suchen')}
             </button>
           ))}
+          {admin && IGNORABLE.includes(b.state) && !b.download && (
+            <button type="button" onClick={ignore}
+              title={b.state === 'ignored' ? t('Zählt wieder als fehlend und wird gesucht') : t('Zählt nicht mehr als fehlend und wird nicht gesucht, z. B. für Zwischenbände oder Ableger')}
+              className={`${SEARCHABLE.includes(b.state) ? '' : 'ml-auto '}inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line px-3 text-xs font-semibold text-muted hover:border-accent hover:text-accent`}>
+              {b.state === 'ignored' ? <Eye size={13} aria-hidden /> : <EyeOff size={13} aria-hidden />}{b.state === 'ignored' ? t('Nicht mehr ignorieren') : t('Ignorieren')}
+            </button>
+          )}
           <EbookControl b={b} onChange={onChange} />
           {admin && b.state === 'owned' && (b.num_files ?? 0) > 1 && (
             <button type="button" onClick={() => convertBook(b)}
@@ -239,6 +248,7 @@ function EditionPanel({ e, sid, absUrl, canUnlink, canMark, onChange, onSearch }
   const admin = useAdmin()
   const [filter, setFilter] = useState<'all' | 'open'>('all')
   const books = (e.books ?? []).filter(b => filter === 'all' || b.state !== 'owned')
+  const ignored = (e.books ?? []).filter(b => b.state === 'ignored').length
   const toggle = async () => {
     setBusy(true)
     try { await api(`/series/${sid}/monitor`, { method: 'POST', body: JSON.stringify({ edition_id: e.id, monitored: !e.monitored }) }); onChange() } finally { setBusy(false) }
@@ -257,7 +267,7 @@ function EditionPanel({ e, sid, absUrl, canUnlink, canMark, onChange, onSearch }
         <h2 className="text-lg font-semibold">{e.variant ? t('{{v0}} · {{v1}}', { v0: langName(e.lang), v1: t(e.variant) }) : e.name}</h2>
         {e.variant && <span className="text-sm text-faint" title={t('Serie in Audiobookshelf')}>{e.name}</span>}
         <span className="tabular text-sm text-muted">
-          {e.owned} {t('von')}{' '}{e.audible_asin ? e.total : '?'} {t('vorhanden')}{e.upcoming ? t(', {{v0}} angekündigt', { v0: e.upcoming }) : ''}
+          {e.owned} {t('von')}{' '}{e.audible_asin ? e.total : '?'} {t('vorhanden')}{e.upcoming ? t(', {{v0}} angekündigt', { v0: e.upcoming }) : ''}{ignored ? t(', {{v0}} ignoriert', { v0: ignored }) : ''}
         </span>
         {shownFlags(e.flags).map(f => <Badge key={f} status={f} />)}
         {e.link_source === 'auto-titel' && <span className="rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted" title={t('ABW hat diese Fassung trotz anderem Titel selbst zugeordnet: einzige offene Serie des Autors, erster Band ähnlich lang. Falsch? Dann «Trennen».')}>{t('automatisch zugeordnet')}</span>}

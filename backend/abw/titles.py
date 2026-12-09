@@ -80,7 +80,7 @@ def collapse(books: list, states: list[str], series: str | None) -> tuple[list, 
     """Doppelte Ausgaben desselben Buchs in einer Fassung zu einem Band zusammenfassen. Es bleibt die Ausgabe im Bestand
     (sonst die am weitesten gekommene); die übrigen hängen als «auch als» an ihr. Reihenfolge und Zuordnung zu den
     Zuständen bleiben erhalten."""
-    rank = {"owned": 0, "downloading": 1, "review": 2, "searching": 3, "failed": 4, "missing": 5, "upcoming": 6}
+    rank = {"owned": 0, "downloading": 1, "review": 2, "searching": 3, "failed": 4, "missing": 5, "upcoming": 6, "ignored": 7}
     groups: dict[str, list[list[int]]] = {}
     for i, b in enumerate(books):
         k = dup_key(b["title"], series)

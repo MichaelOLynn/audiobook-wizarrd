@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Loader2, Search, WandSparkles } from 'lucide-react'
+import { EyeOff, Loader2, Search, WandSparkles } from 'lucide-react'
 import { api, fmtDate, langName, langWord, useData, type Book } from '../api'
 import { Chip, Cover, Empty, ErrorBox, LangTag, Page } from '../ui'
 import { SearchDialog } from '../SearchDialog'
@@ -45,6 +45,7 @@ export default function MissingPage() {
   const [shown, setShown] = useState(STEP)
   const [pick, setPick] = useState<Entry | null>(null)
   const needle = fold(q.trim())
+  const ignore = async (e: Entry) => { await api(`/books/${e.id}/ignore`, { method: 'POST', body: JSON.stringify({ ignored: true }) }); reload() }
   const base = (data ?? []).filter(e => (lang === 'all' || e.lang === lang) && (!needle || fold(`${e.title} ${e.series} ${e.author}`).includes(needle)))
   const count = (g: Group | 'all') => data ? base.filter(e => g === 'all' || e.group === g).length : undefined
   const list = base.filter(e => group === 'all' || e.group === group)
@@ -82,6 +83,12 @@ export default function MissingPage() {
                 <div className="flex flex-wrap gap-2 pl-[68px] sm:pl-0">
                   <AutoSearch e={e} />
                   {admin && <button type="button" onClick={() => setPick(e)} className={btn}><Search size={13} aria-hidden />{t('Suchen')}</button>}
+                  {admin && (
+                    <button type="button" onClick={() => ignore(e)} className={`${btn} text-muted`}
+                      title={t('Zählt nicht mehr als fehlend und wird nicht gesucht, z. B. für Zwischenbände oder Ableger')}>
+                      <EyeOff size={13} aria-hidden />{t('Ignorieren')}
+                    </button>
+                  )}
                 </div>
               </li>
             ))}

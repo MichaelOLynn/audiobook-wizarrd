@@ -234,12 +234,16 @@ def _query(http, book: dict, siblings, queries: list[str], indexers: list[int], 
         except Exception as exc:
             errors.append(f"Suche «{q}» ({'Usenet' if protocol == 'usenet' else 'EBookBay/Internet Archive'}): {type(exc).__name__}")
             continue
+        rows = [x for x in rows if x.get("protocol") == protocol and x.get("indexerId") in indexers and x.get("guid")]
         for raw in rows:
-            if raw.get("protocol") != protocol or raw.get("indexerId") not in indexers or not raw.get("guid"):
-                continue
             (usenet if protocol == "usenet" else torrent).remember(raw)
-            found.setdefault(raw["guid"], {"guid": raw["guid"], "title": raw["title"], "indexer": raw.get("indexer"), "source": protocol,
-                                           "size": raw.get("size"), "grabs": raw.get("grabs") or raw.get("seeders") or 0})
+        _add(rows, protocol, found)
+
+
+def _add(rows: list[dict], protocol: str, found: dict) -> None:
+    for raw in rows:
+        found.setdefault(raw["guid"], {"guid": raw["guid"], "title": raw["title"], "indexer": raw.get("indexer"), "source": protocol,
+                                       "size": raw.get("size"), "grabs": raw.get("grabs") or raw.get("seeders") or 0})
 
 
 def _full(book: dict) -> set[str]:
@@ -278,9 +282,12 @@ def search(book: dict, siblings: list[str] = (), sources: tuple = ("usenet", "to
     rank = lambda: sorted((_one(h) for h in found.values() if everything or (h["guid"] not in tried and h["guid"] not in hid)),
                           key=lambda h: (RANK[h["verdict"]], h["source"] != "usenet", -h["score"], -h["grabs"]))
     loadable = lambda hits: any(h["verdict"] in ("sicher", "möglich") for h in hits)
+    if "usenet" in sources and usenet.configured():
+        for q in usenet.queries(book, audio=False)[:3]:
+            rows, errs = usenet.find(q, [CATEGORY], audio=False)
+            errors += [e.replace(f"Suche «{q}»:", f"Suche «{q}» (Usenet):") for e in errs]
+            _add(rows, "usenet", found)
     with httpx.Client(timeout=60, headers={"X-Api-Key": config.secret("PROWLARR_API_KEY")}) as http:
-        if "usenet" in sources and usenet.configured():
-            _query(http, book, siblings, usenet.queries(book, audio=False)[:3], config.USENET_INDEXER_IDS, "usenet", found, errors)
         hits = rank()
         if "torrent" in sources and torrent_ready() and (everything or not loadable(hits)):
             http.timeout = httpx.Timeout(170)  # das Internet Archive braucht oft über eine Minute
@@ -678,7 +685,7 @@ AUTO_CANDIDATES = (
 # Angekündigte Bände überwachter Serien, deren Hörbuch noch nicht erschienen ist: Bände mit Termin zuerst, die nächsten vorn
 UPCOMING_CANDIDATES = (
     "SELECT b.id FROM book b JOIN edition e ON e.id=b.edition_id JOIN series s ON s.id=e.series_id LEFT JOIN ebook_search q ON q.book_id=b.id"
-    " WHERE b.owned=0 AND COALESCE(b.epub,0)=0 AND b.release_date>:today AND COALESCE(s.auto,1)=1"
+    " WHERE b.owned=0 AND b.ignored IS NULL AND COALESCE(b.epub,0)=0 AND b.release_date>:today AND COALESCE(s.auto,1)=1"
     " AND COALESCE(e.monitored, (SELECT COUNT(*) FROM book o WHERE o.edition_id=e.id AND o.owned=1) > 0)"
     " AND NOT EXISTS (SELECT 1 FROM ebook_job j WHERE j.book_id=b.id AND j.state IN ('queued','downloading','arrived'))"
     " AND (q.next_search IS NULL OR q.next_search<=:now)")
@@ -700,7 +707,7 @@ def listening_candidates(limit: int = AUTO_BATCH) -> list[int]:
     for h in heard:
         rows = c.execute(
             "SELECT b.id, b.seq FROM book b LEFT JOIN ebook_search q ON q.book_id=b.id WHERE b.edition_id=? AND COALESCE(b.epub,0)=0"
-            " AND ((b.owned=1 AND b.rel_path IS NOT NULL) OR (b.owned=0 AND b.release_date>? AND ?=1))"
+            " AND ((b.owned=1 AND b.rel_path IS NOT NULL) OR (b.owned=0 AND b.ignored IS NULL AND b.release_date>? AND ?=1))"
             " AND NOT EXISTS (SELECT 1 FROM ebook_job j WHERE j.book_id=b.id AND j.state IN ('queued','downloading','arrived'))"
             " AND (q.next_search IS NULL OR q.next_search<=?)",
             (h["edition_id"], today, int(bool(config.IMPORT_ENABLED)), now)).fetchall()

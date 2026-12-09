@@ -1881,5 +1881,18 @@
  "Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine pro Sprache. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.": "Pick your audiobook libraries from Audiobookshelf, one per language. Leave a language you don't have on “none”. ABW only needs the folders if it should file books itself.",
  "{{v0}} {{v1}}": "{{v0}} {{v1}}",
  "Niederländisch": "Dutch",
- "Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.": "It describes its tools in English, in German with ?lang=de or in French with ?lang=fr."
+ "Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.": "It describes its tools in English, in German with ?lang=de or in French with ?lang=fr.",
+ ", {{v0}} ignoriert": ", {{v0}} ignored",
+ "Adresse, z. B. https://api.nzbgeek.info": "URL, e.g. https://api.nzbgeek.info",
+ "Ignorieren": "Ignore",
+ "Ignoriert": "Ignored",
+ "Indexer hinzufügen": "Add indexer",
+ "Kategorien (optional)": "Categories (optional)",
+ "Name, z. B. NZBgeek": "Name, e.g. NZBgeek",
+ "Newznab-Indexer": "Newznab indexers",
+ "Nicht mehr ignorieren": "Stop ignoring",
+ "Usenet-Indexer direkt eintragen, ohne Prowlarr. Adresse und API-Schlüssel stehen im Profil beim Indexer. Geht auch zusammen mit Prowlarr.": "Add Usenet indexers directly, without Prowlarr. URL and API key are in your profile at the indexer. Works alongside Prowlarr too.",
+ "Zählt nicht mehr als fehlend und wird nicht gesucht, z. B. für Zwischenbände oder Ableger": "No longer counts as missing and is not searched, e.g. for in-between volumes or spin-offs",
+ "Zählt wieder als fehlend und wird gesucht": "Counts as missing again and is searched",
+ "Leer = 3030, 3050, 3060. Nur für Hörbücher; E-Books sucht ABW immer in 7020": "Empty = 3030, 3050, 3060. Audiobooks only; ABW always searches e-books in 7020"
 }

@@ -985,5 +985,17 @@
  "Niederländisch": "Dutch",
  "niederländisch": "Dutch",
  "Bibliothek Niederländisch": "Dutch library",
- "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.": "AudioBook Wizarrd audiobook library: series, missing and announced volumes, notifications. Under “Select a result” (unsure_books, book_hits) are volumes with only unsure search results: check title, size and runtime against the wanted volume, then pick_hit, decline_hits or hide_hit. pick_history shows earlier decisions with the result of the check."
+ "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.": "AudioBook Wizarrd audiobook library: series, missing and announced volumes, notifications. Under “Select a result” (unsure_books, book_hits) are volumes with only unsure search results: check title, size and runtime against the wanted volume, then pick_hit, decline_hits or hide_hit. pick_history shows earlier decisions with the result of the check.",
+ "Antwort des Indexers ungültig": "Invalid response from the indexer",
+ "Die Liste der Newznab-Indexer ist kein gültiges JSON": "The list of Newznab indexers is not valid JSON",
+ "Fehler {0}": "Error {0}",
+ "Jeder Newznab-Indexer braucht eine Adresse, die mit http:// oder https:// beginnt": "Every Newznab indexer needs a URL starting with http:// or https://",
+ "Jeder Newznab-Indexer braucht einen API-Schlüssel": "Every Newznab indexer needs an API key",
+ "Kategorien nur als Zahlen mit Komma, etwa 3030,3050": "Categories only as numbers separated by commas, e.g. 3030,3050",
+ "Kein Newznab-Indexer eingetragen": "No Newznab indexer added",
+ "Schlüssel fehlt": "Key missing",
+ "Suche «{0}» ({1}): {2}": "Search “{0}” ({1}): {2}",
+ "Unsichere Download-Adresse beim NZB-Abruf": "Insecure download URL when fetching the NZB",
+ "{0} Indexer erreichbar": "{0} indexers reachable",
+ "{0} Indexer ohne Prowlarr": "{0} indexers without Prowlarr"
 }

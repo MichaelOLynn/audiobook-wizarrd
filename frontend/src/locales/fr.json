@@ -1736,5 +1736,18 @@
  "Wähle die Hörbuch-Bibliotheken aus Audiobookshelf, je eine pro Sprache. Eine Sprache, die du nicht hast, lässt du auf «keine». Die Ordner braucht ABW nur, wenn es Bücher selbst ablegen soll.": "Choisissez les bibliothèques de livres audio d'Audiobookshelf, une par langue. Laissez sur « aucune » une langue que vous n'avez pas. ABW n'a besoin des dossiers que s'il doit classer lui-même les livres.",
  "{{v0}} {{v1}}": "{{v0}} en {{v1}}",
  "Niederländisch": "Néerlandais",
- "Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.": "Il décrit ses outils en anglais, en allemand avec ?lang=de ou en français avec ?lang=fr."
+ "Die Werkzeuge beschreibt er auf Englisch, mit ?lang=de auf Deutsch oder ?lang=fr auf Französisch.": "Il décrit ses outils en anglais, en allemand avec ?lang=de ou en français avec ?lang=fr.",
+ ", {{v0}} ignoriert": ", {{v0}} ignoré(s)",
+ "Adresse, z. B. https://api.nzbgeek.info": "Adresse, p. ex. https://api.nzbgeek.info",
+ "Ignorieren": "Ignorer",
+ "Ignoriert": "Ignoré",
+ "Indexer hinzufügen": "Ajouter un indexeur",
+ "Kategorien (optional)": "Catégories (facultatif)",
+ "Name, z. B. NZBgeek": "Nom, p. ex. NZBgeek",
+ "Newznab-Indexer": "Indexeurs Newznab",
+ "Nicht mehr ignorieren": "Ne plus ignorer",
+ "Usenet-Indexer direkt eintragen, ohne Prowlarr. Adresse und API-Schlüssel stehen im Profil beim Indexer. Geht auch zusammen mit Prowlarr.": "Ajouter des indexeurs Usenet directement, sans Prowlarr. L'adresse et la clé API se trouvent dans votre profil chez l'indexeur. Fonctionne aussi avec Prowlarr.",
+ "Zählt nicht mehr als fehlend und wird nicht gesucht, z. B. für Zwischenbände oder Ableger": "Ne compte plus comme manquant et n'est pas recherché, p. ex. pour les tomes intermédiaires ou dérivés",
+ "Zählt wieder als fehlend und wird gesucht": "Compte de nouveau comme manquant et est recherché",
+ "Leer = 3030, 3050, 3060. Nur für Hörbücher; E-Books sucht ABW immer in 7020": "Vide = 3030, 3050, 3060. Livres audio uniquement ; ABW cherche toujours les livres numériques dans 7020"
 }

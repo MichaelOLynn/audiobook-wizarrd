@@ -756,7 +756,7 @@ def auto_series(series_id: int) -> None:
     c = db.conn()
     today = date.today().isoformat()
     books = c.execute(
-        "SELECT b.id, b.title, b.sequence FROM book b JOIN edition e ON e.id=b.edition_id WHERE e.series_id=? AND b.owned=0"
+        "SELECT b.id, b.title, b.sequence FROM book b JOIN edition e ON e.id=b.edition_id WHERE e.series_id=? AND b.owned=0 AND b.ignored IS NULL"
         " AND (b.release_date IS NULL OR b.release_date<=?) AND COALESCE(e.monitored, (SELECT COUNT(*) FROM book o WHERE o.edition_id=e.id AND o.owned=1) > 0)"
         f" AND NOT {db.B_HAS_TWIN}"
         " ORDER BY b.seq", (series_id, today)).fetchall()
@@ -788,7 +788,7 @@ WAIT_DAYS = [1, 2, 4, 7]  # Wartezeit nach erfolgloser Suche, danach wöchentlic
 CANDIDATES = (
     "SELECT b.id, b.title FROM book b LEFT JOIN edition e ON e.id=b.edition_id LEFT JOIN series s ON s.id=e.series_id"
     " LEFT JOIN book_search q ON q.book_id=b.id"
-    " WHERE ((b.owned=0 AND (b.release_date IS NULL OR b.release_date<=:today) AND COALESCE(s.auto, 1)=1"
+    " WHERE ((b.owned=0 AND b.ignored IS NULL AND (b.release_date IS NULL OR b.release_date<=:today) AND COALESCE(s.auto, 1)=1"
     " AND (b.wanted IS NOT NULL OR (e.id IS NOT NULL"
     " AND COALESCE(e.monitored, (SELECT COUNT(*) FROM book o WHERE o.edition_id=e.id AND o.owned=1) > 0))))"
     # beschädigt im Bestand (Bestandsprüfung): wird gesucht wie ein fehlender Band und ersetzt das alte
@@ -930,7 +930,7 @@ def unsure_books(fields: str = "b.id book_id, b.title, b.sequence, b.lang, e.nam
     with _unsure_lock:  # wer wartet, liest danach die Datenbank frisch und braucht nur noch die fertige Bewertung
         rows = [dict(r) for r in db.conn().execute(
             f"SELECT {fields}, b.id _bid FROM book_search q JOIN book b ON b.id=q.book_id"
-            " LEFT JOIN edition e ON e.id=b.edition_id WHERE q.last_result='unsure' AND (b.owned=0 OR b.id IN (SELECT book_id FROM integrity WHERE state='damaged'))"
+            " LEFT JOIN edition e ON e.id=b.edition_id WHERE q.last_result='unsure' AND ((b.owned=0 AND b.ignored IS NULL) OR b.id IN (SELECT book_id FROM integrity WHERE state='damaged'))"
             f" AND NOT {db.B_HAS_TWIN}"
             " AND b.id NOT IN (SELECT book_id FROM download WHERE state IN ('queued','downloading','arrived','verified','review','imported'))"
             " ORDER BY q.last_search DESC LIMIT 200")]

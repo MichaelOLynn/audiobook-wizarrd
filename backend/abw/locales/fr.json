@@ -985,5 +985,17 @@
  "Niederländisch": "Néerlandais",
  "niederländisch": "néerlandais",
  "Bibliothek Niederländisch": "Bibliothèque néerlandaise",
- "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.": "Bibliothèque de livres audio AudioBook Wizarrd : séries, tomes manquants et annoncés, notifications. Sous « Choisir un résultat » (unsure_books, book_hits) figurent les tomes n'ayant que des résultats de recherche incertains : comparer titre, taille et durée avec le tome recherché, puis pick_hit, decline_hits ou hide_hit. pick_history montre les décisions antérieures avec le résultat du contrôle."
+ "Hörbuch-Bibliothek AudioBook Wizarrd: Serien, fehlende und angekündigte Bände, Meldungen. Unter «Treffer wählen» (unsure_books, book_hits) stehen Bände mit nur unsicheren Suchtreffern: Titel, Grösse und Laufzeit gegen den gesuchten Band prüfen, dann pick_hit, decline_hits oder hide_hit. pick_history zeigt frühere Entscheidungen mit dem Ergebnis der Prüfung.": "Bibliothèque de livres audio AudioBook Wizarrd : séries, tomes manquants et annoncés, notifications. Sous « Choisir un résultat » (unsure_books, book_hits) figurent les tomes n'ayant que des résultats de recherche incertains : comparer titre, taille et durée avec le tome recherché, puis pick_hit, decline_hits ou hide_hit. pick_history montre les décisions antérieures avec le résultat du contrôle.",
+ "Antwort des Indexers ungültig": "Réponse de l'indexeur invalide",
+ "Die Liste der Newznab-Indexer ist kein gültiges JSON": "La liste des indexeurs Newznab n'est pas un JSON valide",
+ "Fehler {0}": "Erreur {0}",
+ "Jeder Newznab-Indexer braucht eine Adresse, die mit http:// oder https:// beginnt": "Chaque indexeur Newznab a besoin d'une adresse commençant par http:// ou https://",
+ "Jeder Newznab-Indexer braucht einen API-Schlüssel": "Chaque indexeur Newznab a besoin d'une clé API",
+ "Kategorien nur als Zahlen mit Komma, etwa 3030,3050": "Catégories uniquement sous forme de nombres séparés par des virgules, p. ex. 3030,3050",
+ "Kein Newznab-Indexer eingetragen": "Aucun indexeur Newznab ajouté",
+ "Schlüssel fehlt": "Clé manquante",
+ "Suche «{0}» ({1}): {2}": "Recherche « {0} » ({1}) : {2}",
+ "Unsichere Download-Adresse beim NZB-Abruf": "Adresse de téléchargement non sécurisée lors de la récupération du NZB",
+ "{0} Indexer erreichbar": "{0} indexeurs joignables",
+ "{0} Indexer ohne Prowlarr": "{0} indexeurs sans Prowlarr"
 }

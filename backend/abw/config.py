@@ -28,7 +28,7 @@ REGIONS = {"us": ("audible.com", "audible"), "uk": ("audible.co.uk", "audible.uk
 @dataclass(frozen=True)
 class Field:
     env: str                # Umgebungsvariable mit dem Grundwert
-    kind: str = "str"       # str, url, ids, keys, path, bool, float, secret, scheme
+    kind: str = "str"       # str, url, ids, keys, path, bool, float, secret, scheme, region, libs, newznab
     default: str = ""
     group: str = ""         # Abschnitt in den Einstellungen
 
@@ -55,6 +55,8 @@ FIELDS: dict[str, Field] = {
     "USENET_INDEXER_IDS": Field("USENET_INDEXER_IDS", "ids", "", "prowlarr"),
     "TORRENT_INDEXER_IDS": Field("TORRENT_INDEXER_IDS", "ids", "", "prowlarr"),
     "EBOOK_TORRENT_INDEXER_IDS": Field("EBOOK_TORRENT_INDEXER_IDS", "ids", "", "prowlarr"),
+    # Usenet-Indexer ohne Prowlarr: JSON-Liste [{"name", "url", "key", "cats"}] (newznab.py); enthält Schlüssel
+    "NEWZNAB_INDEXERS": Field("ABW_NEWZNAB_INDEXERS", "newznab", "", "newznab"),
     "USENET_CLIENT": Field("ABW_USENET_CLIENT", "str", "sabnzbd", "sabnzbd"),  # sabnzbd oder nzbget
     "SAB_URL": Field("SABNZBD_URL", "url", "", "sabnzbd"),
     "SABNZBD_API_KEY": Field("SABNZBD_API_KEY", "secret", "", "sabnzbd"),
@@ -142,6 +144,9 @@ def _typed(name: str, text: str):
         return text.strip().lower() if text.strip().lower() in REGIONS else FIELDS[name].default
     if kind == "libs":
         return parse_libs(text)
+    if kind == "newznab":
+        from . import newznab
+        return newznab.parse(text)
     if kind == "float":
         try:
             return float(text)

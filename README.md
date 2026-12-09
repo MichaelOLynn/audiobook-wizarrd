@@ -164,6 +164,7 @@ Audiobookshelf account, so other clients keep working side by side.
 - **Status at a glance:** complete, incomplete, new book coming, actively searching, downloading, in review
 - **English, German, French and Dutch editions on one card**, plus alternative recordings (full cast, dramatized, other narrators) as their own rows
 - **Standalone books** grouped per author, **omnibus editions** recognised and not counted as missing volumes
+- **Ignore single volumes** you don't want (a 7.5 novella, a spin-off): they no longer count as missing and are never searched
 - **Filters** by language, status, genre, tag and who requested it; **sort** by name, recently added, missing volumes, next release,
   length – tucked behind one floating filter button, only the search stays at the top. The first cards from last time appear instantly
 - **Series page:** every volume with your rating, listened state, EPUB, a manual or automatic search button and per-series automation;
@@ -209,7 +210,7 @@ Audiobookshelf account, so other clients keep working side by side.
 
 ### 🔎 Workshop – search, download, check, import (admins)
 - Search via **[Prowlarr](https://prowlarr.com/)** across your Usenet and torrent indexers, with several query variants per volume;
-  magnet-only indexers (no download link, just a magnet) work too
+  magnet-only indexers (no download link, just a magnet) work too. Usenet indexers can also be added **directly via Newznab**, without Prowlarr
 - Download via **SABnzbd** (or anything with its API) or **NZBGet**, and **qBittorrent**, **Transmission**, **Deluge**, **Real-Debrid** or
   **TorBox**, each into its own folder; finished torrents are stopped, or keep seeding if you switch that on (private trackers)
 - **Scoring with reasons:** every result is rated *sure*, *possible* or *rejected* – and ABW tells you why (title, volume number,
@@ -504,6 +505,7 @@ ABW runs as `ABW_UID:ABW_GID` (Compose, default `1000:1000`) or as `PUID:PGID` (
 |---|---|---|---|
 | **Audiobookshelf** | ✅ | library, users, progress, import target | wizard / `ABS_*` |
 | **Prowlarr** | for searching | Usenet and torrent indexers | wizard / `PROWLARR_*`, `*_INDEXER_IDS` |
+| **Newznab indexers** | optional | Usenet indexers without Prowlarr (URL, API key, categories) | wizard / `ABW_NEWZNAB_INDEXERS` (JSON list) |
 | **SABnzbd** or **NZBGet** | optional | Usenet downloads | wizard / `SABNZBD_*`, `ABW_USENET_CLIENT`, `NZBGET_*` |
 | **qBittorrent**, **Transmission**, **Deluge**, **Real-Debrid** or **TorBox** | optional | torrent downloads | wizard / `QBIT_*`, `ABW_TORRENT_CLIENT`, `DEBRID_API_KEY` |
 | **ntfy** / **webhook** | optional | notifications (browser push works without) | wizard / `NTFY_*`, `ABW_WEBHOOK_URL` |
@@ -534,7 +536,7 @@ networks:
 
 ### Indexers from Jackett
 
-ABW only talks to Prowlarr. If an indexer you use is available in [Jackett](https://github.com/Jackett/Jackett) but not
+Torrent indexers go through Prowlarr (Usenet indexers can also be added directly as Newznab). If an indexer you use is available in [Jackett](https://github.com/Jackett/Jackett) but not
 in Prowlarr, add it to Prowlarr as a Torznab feed:
 
 1. Run Jackett in the same Docker network as Prowlarr, add the indexer there and check that its test passes.
@@ -580,7 +582,7 @@ Every automatic step can be switched on and off individually, and each series ca
 
 ## 🧩 Extensions
 
-Usenet and torrent search go through Prowlarr. If you have a source Prowlarr cannot handle, write a small plugin instead of
+Usenet and torrent search go through Prowlarr (Usenet also through Newznab indexers added directly). If you have a source Prowlarr cannot handle, write a small plugin instead of
 forking ABW. Put a Python module in the folder mounted at `/plugins`:
 
 ```python
@@ -759,7 +761,7 @@ Navigation, die gespeicherten Daten bleiben. Bilder dazu oben unter [Essential o
   Tag und Wunsch, Autorenübersicht, Autoren zusammenführen, Serien als «vom Autor beendet» markieren, **mehrere Bibliotheken je
   Sprache** (Sicht je Benutzer wie in Audiobookshelf)
 - **Fehlend:** alle fehlenden Bände in einer Liste, gefiltert nach überwacht, andere Sprache, abgeschaltet oder alle und nach
-  Sprache, Suche direkt aus der Zeile. Bände, die Audible nicht führt, findet ABW bei Audiobook Guild, AudioSilo und (mit
+  Sprache, Suche direkt aus der Zeile. Einzelne Bände (etwa ein Zwischenband 7.5) lassen sich ignorieren. Bände, die Audible nicht führt, findet ABW bei Audiobook Guild, AudioSilo und (mit
   Schlüssel) Hardcover
 - **Entdecken:** Vorschläge «Für dich» aus Gehörtem und Bewertungen, Serien deiner Autoren, Audible-Toplisten und freie Suche,
   Goodreads-Regal als Wunschliste
@@ -772,7 +774,7 @@ Navigation, die gespeicherten Daten bleiben. Bilder dazu oben unter [Essential o
   durchläuft (Schalter, Häkchen, «Jetzt starten», **Alles pausieren**), Werkzeuge, Benutzer, Verbindungen und Verlauf
 - **Einstellungen** nach Themen: Konto, Benachrichtigungen samt Push-Geräten, Hören & Player, App & Offline, Entdecken,
   Darstellung & Sprache, Goodreads & API-Schlüssel. Zum Verschicken gibt es die **App-Anleitung** `/app` mit Anmeldung per Tipp
-- **Suche und Download:** Suche über Prowlarr, Download über SABnzbd oder NZBGet und qBittorrent, Transmission, Deluge, Real-Debrid oder TorBox,
+- **Suche und Download:** Suche über Prowlarr oder direkt eingetragene Newznab-Indexer (Usenet), Download über SABnzbd oder NZBGet und qBittorrent, Transmission, Deluge, Real-Debrid oder TorBox,
   Bewertung jedes Treffers mit Begründung, **Ankunftsprüfung** vor jeder Ablage (jede Datei angespielt, Null-Lücken, Laufzeit
   gegen Audible mit Befund: Sammelband, andere Aufnahme, gekürzt oder unvollständig; Bandnummer in den Tags, Sprache, Titel und Band
   in der gesprochenen Ansage, Sprecher; Zweifelsfälle unter «Prüfen» mit allen Befunden), Sammelbände aufteilen, Ablage mit
@@ -805,7 +807,7 @@ Nach der Einrichtung ist die **Automatik aus**, bis du sie unter *Verwaltung →
 Ordner gibst du so an, wie ABW sie im Container sieht. Spracherkennung (Whisper) gibt es mit dem Image `:latest-whisper` oder `ABW_WHISPER=1`.
 Die Android-App liegt unter [Releases](../../releases) (`app-v…`) und aktualisiert sich danach selbst.
 
-**Indexer aus Jackett:** ABW sucht nur über Prowlarr. Einen Indexer, den es nur in Jackett gibt, trägst du in Prowlarr als
+**Indexer aus Jackett:** Torrent-Indexer laufen über Prowlarr (Usenet-Indexer gehen auch direkt als Newznab). Einen Indexer, den es nur in Jackett gibt, trägst du in Prowlarr als
 *Generic Torznab* ein (URL `http://jackett:9117`, API-Pfad aus *Copy Torznab Feed* in Jackett, API-Schlüssel von Jackett,
 Kategorie 3030) und hakst ihn danach in ABW unter *Einstellungen → Verbindungen → Prowlarr* an. Meldet die Suche
 `HTTPStatusError`, zuerst ins Log von Jackett schauen: Hat die Seite ihre Adresse gewechselt, in Jackett einen anderen

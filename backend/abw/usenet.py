@@ -1,4 +1,4 @@
-"""Quelle Usenet: Suche über Prowlarr (nur Usenet-Indexer), Übergabe der NZB an SABnzbd."""
+"""Quelle Usenet: Suche über Prowlarr (nur Usenet-Indexer) und direkt eingetragene Newznab-Indexer, Übergabe der NZB an SABnzbd."""
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import __version__
-from . import config, db, scoring
+from . import config, db, newznab, scoring
 
 UA = f"AudioBookWizarrd/{__version__}"  # NZBgeek und altHUB sperren Standard-Agenten mit 403
 _releases: dict[str, tuple[float, dict]] = {}  # guid -> (Zeit, Roh-Treffer); Download-Adressen nie in die Datenbank
@@ -19,8 +19,13 @@ CATEGORIES = [3030, 3050, 3060]
 _paused: tuple[float, list[dict]] = (0.0, [])  # (Zeit der Abfrage, gesperrte Indexer)
 
 
-def configured() -> bool:
+def prowlarr_ready() -> bool:
     return bool(config.PROWLARR_URL and config.secret("PROWLARR_API_KEY") and config.USENET_INDEXER_IDS)
+
+
+def configured() -> bool:
+    """Usenet-Suche möglich: über Prowlarr oder mindestens einen Newznab-Indexer."""
+    return prowlarr_ready() or bool(config.NEWZNAB_INDEXERS)
 
 
 def sab_configured() -> bool:
@@ -92,6 +97,8 @@ def paused() -> list[dict]:
     Prowlarr lässt sie bei der Suche stillschweigend weg und antwortet trotzdem mit 200: ohne diese Abfrage sähe
     «keine Treffer» wie ein echtes Ergebnis aus. Eine Minute zwischengespeichert; ist Prowlarr nicht erreichbar, gilt nichts als gesperrt."""
     global _paused
+    if not config.USENET_INDEXER_IDS:  # nur Newznab-Indexer
+        return []
     if time.time() - _paused[0] < 60:
         return _paused[1]
     out: list[dict] = []
@@ -117,30 +124,43 @@ def search(book: dict, enough=None) -> tuple[list[dict], list[str]]:
     weil jeder Suchbegriff jeden Indexer einmal fragt und deren API-Kontingent mit Sonarr und Radarr geteilt ist."""
     found: dict[str, dict] = {}
     errors: list[str] = []
-    key = config.secret("PROWLARR_API_KEY")
-    with httpx.Client(timeout=60, headers={"X-Api-Key": key}) as http:
-        for q in queries(book):
-            if enough and found and enough(list(found.values())):
-                break
-            try:
-                r = http.get(config.PROWLARR_URL + "/api/v1/search",
-                             params={"query": q, "indexerIds": config.USENET_INDEXER_IDS, "categories": CATEGORIES})
-                r.raise_for_status()
-                rows = r.json()
-            except Exception as exc:
-                errors.append(f"Suche «{q}»: {type(exc).__name__}")
-                continue
-            for raw in rows:
-                if raw.get("protocol") != "usenet" or raw.get("indexerId") not in config.USENET_INDEXER_IDS or not raw.get("guid"):
-                    continue
-                _releases[raw["guid"]] = (time.time(), raw)
-                found.setdefault(raw["guid"], {
-                    "guid": raw["guid"], "source": "usenet", "title": raw["title"], "indexer": raw.get("indexer"),
-                    "size": raw.get("size"), "age_days": raw.get("age"), "grabs": raw.get("grabs"), "info_url": raw.get("infoUrl"),
-                })
+    for q in queries(book):
+        if enough and found and enough(list(found.values())):
+            break
+        rows, errs = find(q, CATEGORIES)
+        errors += errs
+        for raw in rows:
+            found.setdefault(raw["guid"], {
+                "guid": raw["guid"], "source": "usenet", "title": raw["title"], "indexer": raw.get("indexer"),
+                "size": raw.get("size"), "age_days": raw.get("age"), "grabs": raw.get("grabs"), "info_url": raw.get("infoUrl"),
+            })
     for g in [g for g, (t, _) in _releases.items() if time.time() - t > 3600]:
         _releases.pop(g, None)
     return list(found.values()), errors
+
+
+def find(q: str, categories: list[int], audio: bool = True) -> tuple[list[dict], list[str]]:
+    """Ein Suchbegriff bei allen Usenet-Indexern: Prowlarr und Newznab. Roh-Treffer (gemerkt für fetch_nzb) und Fehlermeldungen.
+    audio=True: eigene Kategorien eines Newznab-Indexers gehen vor; die E-Book-Suche nimmt immer die übergebenen."""
+    rows: list[dict] = []
+    errors: list[str] = []
+    if config.USENET_INDEXER_IDS:
+        try:
+            with httpx.Client(timeout=60, headers={"X-Api-Key": config.secret("PROWLARR_API_KEY")}) as http:
+                r = http.get(config.PROWLARR_URL + "/api/v1/search",
+                             params={"query": q, "indexerIds": config.USENET_INDEXER_IDS, "categories": categories})
+                r.raise_for_status()
+                rows += [x for x in r.json() if x.get("protocol") == "usenet" and x.get("indexerId") in config.USENET_INDEXER_IDS and x.get("guid")]
+        except Exception as exc:
+            errors.append(f"Suche «{q}»: {type(exc).__name__}")
+    for ix in config.NEWZNAB_INDEXERS:
+        try:
+            rows += newznab.search(ix, q, (ix["cats"] if audio else []) or categories)
+        except Exception as exc:
+            errors.append(f"Suche «{q}» ({ix['name']}): {exc if isinstance(exc, ValueError) else type(exc).__name__}")
+    for raw in rows:
+        _releases[raw["guid"]] = (time.time(), raw)
+    return rows, errors
 
 
 def remember(raw: dict) -> None:
@@ -167,15 +187,23 @@ def fetch_nzb(guid: str) -> bytes:
     hit = _releases.get(guid)
     if not hit:
         raise LookupError("Der Treffer ist nicht mehr im Zwischenspeicher. Bitte neu suchen.")
-    u = urlsplit(hit[1]["downloadUrl"])
-    url = config.PROWLARR_URL + u.path + ("?" + u.query if u.query else "")
-    with httpx.Client(timeout=60, follow_redirects=False) as http:
+    if hit[1].get("newznab"):
+        # Newznab: die Adresse trägt den Schlüssel selbst; nur zum Indexer oder über https
+        url = base = hit[1]["downloadUrl"]
+        if _origin(url) != _origin(hit[1]["newznab"]) and not url.startswith("https://"):
+            raise ValueError("Unsichere Download-Adresse beim NZB-Abruf")
+        headers = {"User-Agent": UA}
+    else:
+        u = urlsplit(hit[1]["downloadUrl"])
+        url = config.PROWLARR_URL + u.path + ("?" + u.query if u.query else "")
+        base = config.PROWLARR_URL
         headers = {"X-Api-Key": config.secret("PROWLARR_API_KEY"), "User-Agent": UA}
+    with httpx.Client(timeout=60, follow_redirects=False) as http:
         for _ in range(4):
             r = http.get(url, headers=headers)
             if r.status_code in (301, 302, 303, 307, 308):
                 url = str(r.next_request.url) if r.next_request else r.headers["location"]
-                if _origin(url) != _origin(config.PROWLARR_URL):
+                if _origin(url) != _origin(base):
                     if not url.startswith("https://"):
                         raise ValueError("Unsichere Weiterleitung beim NZB-Abruf")
                     headers = {"User-Agent": UA}  # Schlüssel nie an fremde Server

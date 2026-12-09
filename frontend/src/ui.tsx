@@ -24,6 +24,7 @@ export const STATUS: Record<Flag | BookState, { label: string; icon: LucideIcon;
   single: { label: t('Einzelbuch'), icon: BookOpen, color: 'var(--faint)' },
   absent: { label: t('Nicht bei Audible'), icon: SearchX, color: 'var(--faint)' },
   unmonitored: { label: t('Nicht überwacht'), icon: EyeOff, color: 'var(--faint)' },
+  ignored: { label: t('Ignoriert'), icon: EyeOff, color: 'var(--faint)' },
 }
 
 /** «Unvollständig» zeigt schon der Zähler (4/5); der Status bleibt nur zum Filtern. «Beendet» sagt mehr als «Abgeschlossen». */

@@ -9,17 +9,17 @@ def collect() -> dict:
     c = db.conn()
     today = date.today().isoformat()
     one = lambda sql, *a: c.execute(sql, a).fetchone()[0] or 0
-    missing = one("SELECT COUNT(*) FROM book b JOIN edition e ON e.id=b.edition_id WHERE b.owned=0 AND e.monitored=1"
+    missing = one("SELECT COUNT(*) FROM book b JOIN edition e ON e.id=b.edition_id WHERE b.owned=0 AND b.ignored IS NULL AND e.monitored=1"
                   " AND (b.release_date IS NULL OR b.release_date<=?)", today)
     upcoming = c.execute("SELECT b.title, b.release_date, e.name series FROM book b LEFT JOIN edition e ON e.id=b.edition_id"
-                         " WHERE b.owned=0 AND b.release_date>? ORDER BY b.release_date LIMIT 1", (today,)).fetchone()
+                         " WHERE b.owned=0 AND b.ignored IS NULL AND b.release_date>? ORDER BY b.release_date LIMIT 1", (today,)).fetchone()
     week = (datetime.now(timezone.utc) - timedelta(days=7)).date().isoformat()
     states = {r["state"]: r["n"] for r in c.execute("SELECT state, COUNT(*) n FROM download GROUP BY state")}
     return {
         "books_owned": one("SELECT COUNT(*) FROM book WHERE owned=1"),
         "series": one("SELECT COUNT(*) FROM series"),
         "missing_monitored": missing,
-        "upcoming": one("SELECT COUNT(*) FROM book WHERE owned=0 AND release_date>?", today),
+        "upcoming": one("SELECT COUNT(*) FROM book WHERE owned=0 AND ignored IS NULL AND release_date>?", today),
         "downloads_active": sum(states.get(s, 0) for s in ("queued", "downloading", "arrived")),
         "review_open": states.get("review", 0) + states.get("verified", 0),
         "listening_hours_week": round(one("SELECT SUM(seconds) FROM listen_session WHERE day>=?", week) / 3600, 1),

@@ -29,7 +29,7 @@ export const langList = (ls: readonly string[]): string => {
   return names.length < 2 ? names.join('') : t('{{v0}} oder {{v1}}', { v0: names.slice(0, -1).join(', '), v1: names[names.length - 1] })
 }
 export type Flag = 'downloading' | 'review' | 'failed' | 'searching' | 'incomplete' | 'upcoming' | 'ended' | 'complete' | 'unknown' | 'single' | 'absent' | 'unmonitored'
-export type BookState = 'owned' | 'upcoming' | 'missing' | 'downloading' | 'searching' | 'review' | 'failed'
+export type BookState = 'owned' | 'upcoming' | 'missing' | 'downloading' | 'searching' | 'review' | 'failed' | 'ignored'
 
 export interface Book {
   id: number; asin: string | null; title: string; full_title: string; also: { title: string; owned: boolean; abs_item_id: string | null }[]

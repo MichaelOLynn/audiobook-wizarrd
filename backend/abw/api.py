@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__
 from . import abs as abs_mod
-from . import activity, asinmatch, atomfeed, audible, auth, authors as authors_mod, chapters, cleanup, config, convert, db, ebook, fallback, folders, foryou, i18n, icsfeed, importer, integrity, invites, libraries, libsplit, library, librarytags, listened, listening, manual, mcp, metrics, notifications, notify, player, plugins, push, ratings, readalong, restructure, search, setup, tasks, titles, toread, torrent, upgrade, usenet, variants, verify, wishlist, wrapped
+from . import activity, asinmatch, atomfeed, audible, auth, authors as authors_mod, chapters, cleanup, config, convert, db, ebook, fallback, folders, foryou, i18n, icsfeed, importer, integrity, invites, libraries, libsplit, library, librarytags, listened, listening, manual, mcp, metrics, newznab, notifications, notify, player, plugins, push, ratings, readalong, restructure, search, setup, tasks, titles, toread, torrent, upgrade, usenet, variants, verify, wishlist, wrapped
 
 app = FastAPI(title="AudioBook Wizarrd", version=__version__)
 PRIORITY = ["downloading", "review", "failed", "searching", "incomplete", "upcoming", "ended", "complete", "unknown", "single", "absent", "unmonitored"]
@@ -58,6 +58,8 @@ def book_state(b, today: str, dl: dict | None = None) -> str:
     own = (dl or {}).get(b["id"])
     if own:
         return "downloading" if own["state"] in ("queued", "downloading") else "review"
+    if b["ignored"]:
+        return "ignored"
     if (b["release_date"] or "") > today:
         return "upcoming"
     return "missing"
@@ -141,7 +143,7 @@ def load(user_id: int | None = None) -> dict:
         cnt = Counter(states)
         owned = cnt["owned"]
         upcoming = cnt["upcoming"]
-        missing = len(bl) - owned - upcoming
+        missing = len(bl) - owned - upcoming - cnt["ignored"]
         monitored = bool(e["monitored"]) if e["monitored"] is not None else owned > 0
         flags = set()
         if not monitored:
@@ -1114,7 +1116,7 @@ def _config_view() -> dict:
         value = config.raw(name)
         item = {"name": name, "kind": f.kind, "group": f.group, "source": config.source(name)}
         # Zugangsdaten verlassen den Server nie, die Oberfläche sieht nur, ob einer gesetzt ist
-        item.update({"value": "", "set": bool(value)} if f.kind == "secret" else {"value": value})
+        item.update({"value": "", "set": bool(value)} if f.kind == "secret" else {"value": newznab.masked(value)} if f.kind == "newznab" else {"value": value})
         out[name] = item
     return {"fields": out, "langs": config.LANGS, "content_langs": config.content_view(), "speech": verify.speech_available(), "plugins": plugins.errors,
             "sources": search.sources_view()}
@@ -1195,6 +1197,10 @@ def config_put(body: ConfigSave):
                 raise HTTPException(400, f"{name}: jede Bibliothek braucht eine ID, die Sprache en, de oder fr und einen Ordner, der mit / beginnt")
             if f.kind == "libs" and value and not all(config.trash_ok(r) for r in json.loads(value)):
                 raise HTTPException(400, f"{name}: der Papierkorb einer Bibliothek muss mit / beginnen; innerhalb der Bibliothek braucht er einen Ordner mit Punkt am Anfang, etwa .abw-trash")
+            if f.kind == "newznab" and value:
+                value = newznab.with_keys(value, config.raw(name))
+                if err := newznab.problem(value):
+                    raise HTTPException(400, err)
             if f.kind == "region" and value and value.lower() not in config.REGIONS:
                 raise HTTPException(400, f"{name}: unbekannter Audible-Store")
             if f.kind == "scheme" and (err := folders.problem(value, single=name == "FOLDER_SINGLE")):
@@ -1234,6 +1240,8 @@ def config_test(body: ConfigTest):
     tests = {
         "abs": lambda: setup.audiobookshelf(v("ABS_URL"), v("ABS_API_KEY")),
         "prowlarr": lambda: setup.prowlarr(v("PROWLARR_URL"), v("PROWLARR_API_KEY")),
+        "newznab": lambda: newznab.check(newznab.parse(newznab.with_keys(body.values.get("NEWZNAB_INDEXERS") or "[]", config.raw("NEWZNAB_INDEXERS"))
+                                                       if body.values.get("NEWZNAB_INDEXERS") else config.raw("NEWZNAB_INDEXERS"))),
         "sabnzbd": lambda: setup.usenet(v("USENET_CLIENT"), v("SAB_URL"), v("SABNZBD_API_KEY"), v("NZBGET_USERNAME"), v("NZBGET_PASSWORD")),
         "qbit": lambda: setup.torrent(v("TORRENT_CLIENT"), v("QBIT_URL"), v("QBIT_USERNAME"), v("QBIT_PASSWORD"), v("DEBRID_API_KEY")),
         "notify": lambda: setup.notify(v("NTFY_URL"), v("WEBHOOK_URL")),
@@ -1262,7 +1270,8 @@ def settings():
         "users": auth.users(),
         "sources": [
             src("Audiobookshelf", config.abs_token(), "Bestand, Nutzer, Hörfortschritt, Cover"),
-            src("Usenet (Prowlarr)", usenet.configured(), "Suche nach Hörbüchern und E-Books"),
+            src("Usenet (Prowlarr)", usenet.prowlarr_ready(), "Suche nach Hörbüchern und E-Books"),
+            *([src("Usenet (Newznab)", True, f"{len(config.NEWZNAB_INDEXERS)} Indexer ohne Prowlarr")] if config.NEWZNAB_INDEXERS else []),
             src("NZBGet" if config.USENET_CLIENT == "nzbget" else "SABnzbd", usenet.sab_configured(), "Download aus dem Usenet"),
             src(f"AudioBookBay ({TORRENT_NAMES.get(config.TORRENT_CLIENT, 'qBittorrent')})", torrent.configured(), "Torrent-Suche und Download"),
             src("EBookBay, Internet Archive", ebook.torrent_ready(), "E-Books als Torrent"),
@@ -1319,6 +1328,21 @@ def book_hide(book_id: int, body: HideHit):
 @app.post("/api/books/{book_id}/unhide")
 def book_unhide(book_id: int, body: HideHit):
     search.unhide(book_id, body.guid)
+    return {"ok": True}
+
+
+class Ignore(BaseModel):
+    ignored: bool
+
+
+@app.post("/api/books/{book_id}/ignore")
+def book_ignore(book_id: int, body: Ignore):
+    """Band ignorieren (z. B. Zwischenband 7.5 oder Ableger): zählt nicht als fehlend, wird nicht gesucht.
+    Bände im Bestand lassen sich nicht ignorieren."""
+    c = db.conn()
+    if not c.execute("SELECT 1 FROM book WHERE id=? AND owned=0", (book_id,)).fetchone():
+        raise HTTPException(404, "Buch nicht gefunden")
+    c.execute("UPDATE book SET ignored=? WHERE id=?", (search._now() if body.ignored else None, book_id))
     return {"ok": True}
 
 
