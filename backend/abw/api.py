@@ -400,6 +400,43 @@ class Pair(BaseModel):
     de: int  # übersetzte Fassung (Deutsch oder Französisch); der Name bleibt für bestehende Clients
     en: int  # englisches Original
 
+@app.post("/api/series/{sid}/remove")
+def remove_series(sid: int):
+    c = db.conn()
+    if not c.execute("SELECT 1 FROM series WHERE id=?", (sid,)).fetchone():
+        raise HTTPException(404, "Serie nicht gefunden")
+    editions = "SELECT id FROM edition WHERE series_id=?"
+    books = f"SELECT id FROM book WHERE edition_id IN ({editions})"
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        if c.execute(f"SELECT 1 FROM book WHERE owned=1 AND edition_id IN ({editions})", (sid,)).fetchone():
+            raise HTTPException(409, "Von dieser Serie liegen Bücher im Bestand")
+        if c.execute(f"SELECT 1 FROM download WHERE book_id IN ({books})"
+                     " AND state IN ('queued','downloading','arrived','verified','review','imported')", (sid,)).fetchone():
+            raise HTTPException(409, "Für diese Serie läuft noch ein Download")
+        # Automatik «Serien des Autors» soll die Serie nicht wieder anlegen
+        c.execute("INSERT OR IGNORE INTO author_auto(lang, series_asin, author_norm, created)"
+                  " SELECT lang, audible_asin, '', ? FROM edition WHERE series_id=? AND audible_asin IS NOT NULL",
+                  (datetime.now(timezone.utc).isoformat(), sid))
+        for table in ("toread", "toread_rec"):
+            c.execute(f"DELETE FROM {table} WHERE (kind='edition' AND ref_id IN ({editions}))"
+                      f" OR (kind='book' AND ref_id IN ({books}))", (sid, sid))
+        for table in ("toread_dismiss", "toread_skip", "edition_alias"):
+            c.execute(f"DELETE FROM {table} WHERE edition_id IN ({editions})", (sid,))
+        for table in ("book_search", "ebook_job", "user_progress"):
+            c.execute(f"DELETE FROM {table} WHERE book_id IN ({books})", (sid,))
+        for table in ("follow", "follow_mute"):
+            c.execute(f"DELETE FROM {table} WHERE kind='series' AND key=?", (str(sid),))
+        c.execute("DELETE FROM watchlist WHERE series_id=?", (sid,))
+        c.execute(f"DELETE FROM book WHERE edition_id IN ({editions})", (sid,))
+        c.execute("DELETE FROM edition WHERE series_id=?", (sid,))
+        c.execute("DELETE FROM series WHERE id=?", (sid,))
+        c.execute("COMMIT")
+    except Exception:
+        c.execute("ROLLBACK")
+        raise
+    return {"ok": True}
+
 
 @app.get("/api/pairs")
 def pairs():

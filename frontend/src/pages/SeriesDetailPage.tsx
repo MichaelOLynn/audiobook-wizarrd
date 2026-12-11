@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, BookOpen, FileAudio, Check, CheckCircle2, ChevronDown, ChevronUp, CircleHelp, ExternalLink, Eye, EyeOff, Headphones, Link2, ListFilter, Loader2, Play, RefreshCw, Search, SkipForward, Unlink, WandSparkles, X } from 'lucide-react'
 import { api, fmtDate, fmtRuntime, langName, langWord, useData, type Book, type CanMark, type Candidate, type Edition, type Lang, type SeriesDetail } from '../api'
 import { Badge, Button, Cover, ErrorBox, LangTag, Page, Section, ask, shownFlags, tell } from '../ui'
@@ -384,6 +384,7 @@ export default function SeriesDetailPage() {
   const [params] = useSearchParams()
   const [searchBook, setSearchBook] = useState<number | null>(() => Number(params.get('suche')) || null)
   const admin = useAdmin()
+  const navigate = useNavigate()
   const [autoOpen, setAutoOpen] = useState(false)
   const auto = useData<AutoState>(autoOpen ? `/series/${id}/autosearch` : null, 2000)
   if (error && !s) return <Page title={t('Serie')}><ErrorBox message={error} onRetry={reload} /></Page>
@@ -395,6 +396,10 @@ export default function SeriesDetailPage() {
       const r = await api<{ total: number }>(`/series/${s.id}/ebooks`, { method: 'POST' })
       setEbookMsg(r.total ? t('EPUB-Suche läuft im Hintergrund für {{v0}} {{v1}}. Sichere Treffer werden geladen, geprüft und in den Buchordner gelegt.', { v0: r.total, v1: r.total === 1 ? t('Band') : t('Bände') }) : t('Alle vorhandenen Bände haben schon ein EPUB oder es lädt gerade.'))
     } catch (e) { setEbookMsg((e as Error).message) }
+  }
+  const remove = async () => {
+    if (!await ask(t('Serie «{{v0}}» entfernen? Alle fehlenden Bände verschwinden aus ABW.', { v0: s.name }), t('Entfernen'))) return
+    try { await api(`/series/${s.id}/remove`, { method: 'POST' }); navigate('/') } catch (e) { await tell((e as Error).message) }
   }
   const refresh = async () => { setRefreshing(true); try { await api(`/series/${s.id}/refresh`, { method: 'POST' }); reload() } finally { setRefreshing(false) } }
   return (
@@ -432,6 +437,7 @@ export default function SeriesDetailPage() {
               {admin && <Button onClick={refresh} disabled={refreshing}><RefreshCw size={15} aria-hidden className={refreshing ? 'animate-spin' : ''} />{refreshing ? t('Prüft Audible…') : t('Bei Audible neu prüfen')}</Button>}
               {admin && <Button onClick={findEbooks} title={t('Sucht für alle vorhandenen Bände ohne EPUB das E-Book: Usenet, sonst EBookBay und Internet Archive')}><BookOpen size={15} aria-hidden />{t('EPUBs suchen')}</Button>}
               <FollowButton kind="series" id={s.id} />
+              {admin && s.editions.every(e => e.owned === 0) && <Button onClick={remove}><X size={15} aria-hidden />{t('Serie entfernen')}</Button>}
               <span className="text-xs text-muted">{open.length} {open.length === 1 ? t('Band fehlt') : t('Bände fehlen')}{t('. Durchsucht werden alle eingerichteten Quellen.')}</span>
               {ebookMsg && <p role="status" className="basis-full text-sm text-muted">{ebookMsg}</p>}
             </div>

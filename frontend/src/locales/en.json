@@ -1,4 +1,6 @@
 {
+ "Serie entfernen": "Remove series",
+ "Serie «{{v0}}» entfernen? Alle fehlenden Bände verschwinden aus ABW.": "Remove the series “{{v0}}”? All its missing volumes will disappear from ABW.",
  " (dieses Gerät)": " (this device)",
  " (dort gesperrt oder gelöscht)": " (disabled or deleted there)",
  " (nicht durchsucht)": " (not searched)",

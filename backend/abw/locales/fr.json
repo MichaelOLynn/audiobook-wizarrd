@@ -1,4 +1,6 @@
 {
+ "Von dieser Serie liegen Bücher im Bestand": "Des livres de cette série sont dans la bibliothèque",
+ "Für diese Serie läuft noch ein Download": "Un téléchargement est encore en cours pour cette série",
  " Passte aber zu: {0} (dort abgelegt).": " Correspondait toutefois à : {0} (importé là).",
  "# HELP abw_next_release_timestamp Nächste Erscheinung (Unix-Zeit)": "# HELP abw_next_release_timestamp Prochaine sortie (heure Unix)",
  ", {0} Wochen-Zusammenfassungen": ", {0} résumés hebdomadaires",
